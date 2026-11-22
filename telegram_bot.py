@@ -1,0 +1,335 @@
+# ============================================================
+#  telegram_bot.py - the Telegram interface
+#  Football, NBA/EuroLeague, tennis, odds ranges (3/10/20/100)
+# ============================================================
+import asyncio
+import json
+import logging
+import os
+
+from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
+
+import engine
+from config import (APISPORTS_KEY, BALLDONTLIE_KEY, COMPETITIONS, FOOTBALL_DATA_KEY, ODDS_API_KEY, ODDS_RANGES,
+                    PICKS_MAX_AGE_HOURS, TELEGRAM_BOT_TOKEN)
+from formatting import (DISCLAIMER, chunks, fmt_match_brief, fmt_match_detail, fmt_tickets)
+from models import norm_text
+from ranges import build_tickets
+from store import read_json
+
+logger = logging.getLogger(__name__)
+SUBS_FILE = "subscribers.json"
+ADMINS = {a.strip() for a in os.getenv("ADMIN_CHAT_IDS", "").split(",") if a.strip()}
+_tasks: set = set()
+_refreshing = False
+
+
+# ── subscribers ───────────────────────────────────────────────
+def load_subs() -> list:
+    if os.path.exists(SUBS_FILE):
+        try:
+            with open(SUBS_FILE) as f:
+                return json.load(f)
+        except ValueError:
+            return []
+    return []
+
+
+def save_subs(subs):
+    with open(SUBS_FILE, "w") as f:
+        json.dump(subs, f)
+
+
+# ── helpers ───────────────────────────────────────────────────
+def main_menu() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("⚽ Football", callback_data="menu:football"),
+         InlineKeyboardButton("🏀 Basketball", callback_data="menu:basketball"),
+         InlineKeyboardButton("🎾 Tennis", callback_data="menu:tennis")],
+        [InlineKeyboardButton("🎯 Odds range tickets", callback_data="menu:odds")],
+        [InlineKeyboardButton("📊 Status", callback_data="menu:status"),
+         InlineKeyboardButton("🔄 Refresh", callback_data="menu:refresh")],
+    ])
+
+
+def odds_menu(scope: str = "all") -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(f"{r} odds", callback_data=f"odds:{r}:{scope}") for r in ODDS_RANGES]]
+    scopes = [("All", "all"), ("⚽", "football"), ("🏀", "basketball"), ("🎾", "tennis")]
+    rows.append([InlineKeyboardButton(("• " if s == scope else "") + label, callback_data=f"scope:{s}") for label, s in scopes])
+    return InlineKeyboardMarkup(rows)
+
+
+async def reply(update: Update, text: str, markup=None):
+    msg = update.effective_message
+    parts = chunks(text)
+    for i, part in enumerate(parts):
+        await msg.reply_text(part, reply_markup=markup if i == len(parts) - 1 else None)
+
+
+async def _refresh_and_notify(bot, chat_id):
+    global _refreshing
+    _refreshing = True
+    try:
+        res = await asyncio.to_thread(engine.refresh)
+        text = f"✅ Refresh finished: {res['matches']} upcoming matches analysed."
+        if res["notes"]:
+            text += "\nNotes:\n- " + "\n- ".join(res["notes"][:6])
+        await bot.send_message(chat_id, text, reply_markup=main_menu())
+    except Exception:
+        logger.exception("refresh failed")
+        await bot.send_message(chat_id, "❌ Refresh failed. Check bot.log on the server.")
+    finally:
+        _refreshing = False
+
+
+def start_refresh(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if _refreshing:
+        return False
+    t = asyncio.create_task(_refresh_and_notify(ctx.bot, update.effective_chat.id))
+    _tasks.add(t)
+    t.add_done_callback(_tasks.discard)
+    return True
+
+
+async def need_picks(update, ctx) -> bool:
+    """True if picks exist. Otherwise starts a background refresh and explains."""
+    age = engine.picks_age_hours()
+    if age is None:
+        started = start_refresh(update, ctx)
+        await reply(update, "No predictions saved yet. " +
+                    ("I started fetching data now - the first run can take a few minutes. I'll message you when it's ready."
+                     if started else "A refresh is already running - I'll message you when it finishes."))
+        return False
+    if age > PICKS_MAX_AGE_HOURS and not _refreshing:
+        start_refresh(update, ctx)
+        await reply(update, f"(Showing predictions from {age:.0f}h ago; refreshing in the background.)")
+    return True
+
+
+def _best_prob(m) -> float:
+    from formatting import top_picks
+    p = top_picks(m, 1)
+    return p[0]["prob"] if p else 0.0
+
+
+async def _list_matches(update, ctx, matches, title, limit=8):
+    if not matches:
+        await reply(update, f"{title}\n\nNo upcoming matches found right now. Matches appear up to a few days before kickoff.")
+        return
+    ranked = sorted(matches, key=lambda m: -_best_prob(m))[:limit]
+    ranked.sort(key=lambda m: str(m["kickoff"]))
+    text = title + "\n\n" + "\n\n".join(fmt_match_brief(m) for m in ranked)
+    text += f"\n\nUse /match <team> for every market of one game.\n{DISCLAIMER}"
+    await reply(update, text)
+
+
+# ── commands ──────────────────────────────────────────────────
+async def cmd_start(update: Update, ctx):
+    cid = str(update.effective_chat.id)
+    subs = load_subs()
+    if cid not in [str(s) for s in subs]:
+        subs.append(cid); save_subs(subs)
+    await reply(update,
+                "Football, basketball & tennis prediction bot\n\n"
+                "/football [league]  /basketball  /nba  /euroleague  /tennis\n"
+                "/match <team or player>  - every market for one game\n"
+                "/odds [3|10|20|100] [football|basketball|tennis]  - ticket for an odds range\n"
+                "/leagues  /status  /refresh  /unsubscribe\n\n"
+                "You are subscribed to the daily picks.\n" + DISCLAIMER, main_menu())
+
+
+async def cmd_football(update: Update, ctx):
+    arg = ctx.args[0].upper() if getattr(ctx, "args", None) else None
+    await _football(update, ctx, arg)
+
+
+async def _football(update: Update, ctx, arg=None):
+    if not await need_picks(update, ctx):
+        return
+    matches = engine.upcoming_matches("football", arg)
+    if arg:
+        await _list_matches(update, ctx, matches, f"⚽ {arg} - best picks", limit=10)
+        return
+    leagues = sorted({(m["league_key"], m["league"]) for m in matches}, key=lambda x: x[1])
+    await _list_matches(update, ctx, matches, "⚽ Football - strongest picks (all leagues)")
+    if leagues:
+        rows = [[InlineKeyboardButton(n, callback_data=f"league:{k}")] for k, n in leagues[:12]]
+        await update.effective_message.reply_text("Pick a competition:", reply_markup=InlineKeyboardMarkup(rows))
+
+
+async def cmd_basketball(update: Update, ctx):
+    if await need_picks(update, ctx):
+        await _list_matches(update, ctx, engine.upcoming_matches("basketball"), "🏀 Basketball (NBA + EuroLeague)")
+
+
+async def cmd_nba(update: Update, ctx):
+    if await need_picks(update, ctx):
+        await _list_matches(update, ctx, engine.upcoming_matches("basketball", "NBA"), "🏀 NBA")
+
+
+async def cmd_euroleague(update: Update, ctx):
+    if await need_picks(update, ctx):
+        await _list_matches(update, ctx, engine.upcoming_matches("basketball", "EUROLEAGUE"), "🏀 EuroLeague")
+
+
+async def cmd_tennis(update: Update, ctx):
+    if await need_picks(update, ctx):
+        await _list_matches(update, ctx, engine.upcoming_matches("tennis"), "🎾 Tennis (ATP + WTA)", limit=10)
+
+
+async def cmd_match(update: Update, ctx):
+    q = norm_text(" ".join(ctx.args)) if getattr(ctx, "args", None) else ""
+    if not q:
+        await reply(update, "Usage: /match Arsenal   or   /match Sinner")
+        return
+    if not await need_picks(update, ctx):
+        return
+    hits = [m for m in engine.upcoming_matches() if q in norm_text(m["home"]) or q in norm_text(m["away"])]
+    if not hits:
+        await reply(update, f"No upcoming match found for '{' '.join(ctx.args)}'.")
+        return
+    for m in hits[:3]:
+        await reply(update, fmt_match_detail(m))
+
+
+async def _send_tickets(update, target: int, scope: str):
+    sport = None if scope == "all" else scope
+    tickets = await asyncio.to_thread(build_tickets, target, sport)
+    label = "all sports" if scope == "all" else scope
+    await reply(update, f"🎯 {target}-odds tickets ({label})\n\n" + fmt_tickets(tickets, target), odds_menu(scope))
+
+
+async def cmd_odds(update: Update, ctx):
+    args = list(getattr(ctx, "args", []) or [])
+    if not await need_picks(update, ctx):
+        return
+    target = int(args[0]) if args and args[0].isdigit() and int(args[0]) in ODDS_RANGES else None
+    scope = args[1].lower() if len(args) > 1 and args[1].lower() in ("football", "basketball", "tennis") else "all"
+    if target is None:
+        await reply(update, "Choose the total odds you want:", odds_menu(scope))
+        return
+    await _send_tickets(update, target, scope)
+
+
+async def cmd_leagues(update: Update, ctx):
+    counts = {}
+    for m in engine.upcoming_matches():
+        counts[m["league_key"]] = counts.get(m["league_key"], 0) + 1
+    have = {"fd": bool(FOOTBALL_DATA_KEY), "apisports": bool(APISPORTS_KEY), "bdl": bool(BALLDONTLIE_KEY),
+            "oddsonly": bool(ODDS_API_KEY), "espn": True}
+    lines = ["Competitions covered:\n"]
+    for c in COMPETITIONS:
+        n = counts.get(c["key"], 0)
+        state = "✅" if have.get(c["src"]) else "⏸ needs API key"
+        lines.append(f"{state} {c['name']} ({c['key']}) - {n} upcoming")
+    await reply(update, "\n".join(lines))
+
+
+async def cmd_status(update: Update, ctx):
+    d = engine.load_picks()
+    meta = read_json("meta.json", {}) or {}
+    age = engine.picks_age_hours()
+    lines = ["📊 Status\n"]
+    if d:
+        by = {}
+        for m in d["matches"]:
+            by[m["sport"]] = by.get(m["sport"], 0) + 1
+        lines.append(f"Last refresh: {age:.1f}h ago - " + ", ".join(f"{k}: {v}" for k, v in by.items()))
+    else:
+        lines.append("No predictions yet - use /refresh")
+    lines.append("Keys set: " + ", ".join(f"{n} {'✅' if ok else '❌'}" for n, ok in (
+        ("football-data", FOOTBALL_DATA_KEY), ("API-Football", APISPORTS_KEY), ("NBA", BALLDONTLIE_KEY), ("Odds", ODDS_API_KEY))))
+    if "odds_credits_remaining" in meta:
+        lines.append(f"Odds API credits left this month: {meta['odds_credits_remaining']}")
+    bt = meta.get("backtest")
+    if bt:
+        lines.append(f"\nFootball model test on {bt['n_test']} unseen matches:\n"
+                     f"  Win/Draw/Loss accuracy {bt['acc_1x2']:.0%} (log-loss {bt['logloss']:.3f} vs {bt['logloss_baseline']:.3f} for a no-skill guess)\n"
+                     f"  Over 2.5: {bt['acc_over25']:.0%} vs {bt['acc_over25_baseline']:.0%} baseline\n"
+                     f"  GG/NG: {bt['acc_btts']:.0%} vs {bt['acc_btts_baseline']:.0%} baseline")
+    if d and d.get("notes"):
+        lines.append("\nNotes:\n- " + "\n- ".join(d["notes"][:8]))
+    await reply(update, "\n".join(lines), main_menu())
+
+
+async def cmd_refresh(update: Update, ctx):
+    age = engine.picks_age_hours()
+    if age is not None and age < 0.5 and str(update.effective_chat.id) not in ADMINS:
+        await reply(update, "Predictions were refreshed less than 30 minutes ago (free API limits). Try again later.")
+        return
+    started = start_refresh(update, ctx)
+    await reply(update, "🔄 Refresh started - this can take a few minutes on free APIs. I'll message you when done."
+                if started else "A refresh is already running.")
+
+
+async def cmd_unsubscribe(update: Update, ctx):
+    cid = str(update.effective_chat.id)
+    save_subs([s for s in load_subs() if str(s) != cid])
+    await reply(update, "Unsubscribed from daily picks.")
+
+
+async def on_button(update: Update, ctx):
+    q = update.callback_query
+    await q.answer()
+    kind, _, rest = q.data.partition(":")
+    if kind == "menu":
+        handler = {"football": cmd_football, "basketball": cmd_basketball, "tennis": cmd_tennis,
+                   "status": cmd_status, "refresh": cmd_refresh}.get(rest)
+        if rest == "odds":
+            if await need_picks(update, ctx):
+                await reply(update, "Choose the total odds you want:", odds_menu())
+        elif handler:
+            await handler(update, ctx)
+    elif kind == "league":
+        await _football(update, ctx, rest.upper())
+    elif kind == "scope":
+        await reply(update, f"Scope set to {rest}. Choose the total odds:", odds_menu(rest))
+    elif kind == "odds":
+        target, _, scope = rest.partition(":")
+        if await need_picks(update, ctx):
+            await _send_tickets(update, int(target), scope or "all")
+
+
+async def on_error(update, ctx):
+    logger.error("Unhandled error", exc_info=ctx.error)
+    try:
+        if update and getattr(update, "effective_message", None):
+            await update.effective_message.reply_text("Something went wrong on my side. Please try again in a moment.")
+    except Exception:
+        pass
+
+
+def build_app():
+    app = Application.builder().token(TELEGRAM_BOT_TOKEN).build()
+    for name, fn in (("start", cmd_start), ("help", cmd_start), ("football", cmd_football), ("basketball", cmd_basketball),
+                     ("nba", cmd_nba), ("euroleague", cmd_euroleague), ("tennis", cmd_tennis), ("match", cmd_match),
+                     ("odds", cmd_odds), ("leagues", cmd_leagues), ("status", cmd_status), ("refresh", cmd_refresh),
+                     ("unsubscribe", cmd_unsubscribe)):
+        app.add_handler(CommandHandler(name, fn))
+    app.add_handler(CallbackQueryHandler(on_button))
+    app.add_error_handler(on_error)
+
+    async def post_init(application):
+        await application.bot.set_my_commands([
+            BotCommand("football", "Football picks (add a league code, e.g. /football PL)"),
+            BotCommand("basketball", "NBA + EuroLeague picks"), BotCommand("nba", "NBA picks"),
+            BotCommand("euroleague", "EuroLeague picks"), BotCommand("tennis", "Tennis picks"),
+            BotCommand("match", "All markets for one game"), BotCommand("odds", "Ticket for 3/10/20/100 odds"),
+            BotCommand("leagues", "Competitions covered"), BotCommand("status", "Data status and model accuracy"),
+            BotCommand("refresh", "Update predictions"), BotCommand("unsubscribe", "Stop daily picks"),
+        ])
+    app.post_init = post_init
+    return app
+
+
+def run_bot():
+    logging.getLogger("httpx").setLevel(logging.WARNING)      # httpx logs URLs that contain the bot token
+    app = build_app()
+    logger.info("Bot is running.")
+    app.run_polling(drop_pending_updates=True)
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-8s %(name)s %(message)s")
+    run_bot()

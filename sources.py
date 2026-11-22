@@ -1,0 +1,393 @@
+# ============================================================
+#  sources.py - every outside API in one place. Each function
+#  returns plain pandas / dicts and NEVER raises on API errors:
+#  problems come back as messages so the bot can report them.
+# ============================================================
+import logging
+import re
+from datetime import timedelta
+
+import pandas as pd
+
+from config import (APISPORTS_DAILY_LIMIT, APISPORTS_FOOTBALL_BASE, APISPORTS_KEY,
+                    BALLDONTLIE_BASE, BALLDONTLIE_KEY, ESPN_BASE, FOOTBALL_DATA_BASE, FOOTBALL_DATA_KEY,
+                    ODDS_API_BASE, ODDS_API_KEY, ODDS_CACHE_HOURS, ODDS_MARKETS, ODDS_MONTHLY_BUDGET, ODDS_REGIONS,
+                    PREFERRED_BOOKMAKERS)
+from models import devig, norm_text
+from store import Budget, http_get, now_utc, read_json, write_json
+
+logger = logging.getLogger(__name__)
+
+FD_PACE = 6.5          # football-data.org free: 10 calls / minute
+APIS_PACE = 6.5        # API-Football free: 10 calls / minute
+BDL_PACE = 12.5        # balldontlie free: 5 calls / minute
+RESULT_COLS = ["fixture_id", "date", "home_team", "away_team", "home_goals", "away_goals", "league", "league_key"]
+FIX_COLS = ["fixture_id", "league", "league_key", "home_team", "away_team", "kickoff"]
+
+apis_budget = Budget("apisports", APISPORTS_DAILY_LIMIT, "day")
+odds_budget = Budget("oddsapi", ODDS_MONTHLY_BUDGET, "month")
+
+
+# ══════════════════════════════════════════════════════════════
+#  football-data.org
+# ══════════════════════════════════════════════════════════════
+def _fd_get(endpoint: str, params: dict):
+    if not FOOTBALL_DATA_KEY:
+        return None, "FOOTBALL_DATA_KEY not set"
+    r = http_get(f"{FOOTBALL_DATA_BASE}/{endpoint}", headers={"X-Auth-Token": FOOTBALL_DATA_KEY},
+                 params=params, provider="fd", min_interval=FD_PACE)
+    return (r.data, "") if r.ok else (None, r.error)
+
+
+def fd_fixtures(comp: dict, days_ahead: int):
+    today = now_utc().date()
+    data, err = _fd_get(f"competitions/{comp['code']}/matches",
+                        {"dateFrom": str(today), "dateTo": str(today + timedelta(days=days_ahead)),
+                         "status": "SCHEDULED,TIMED"})
+    if data is None:
+        return pd.DataFrame(columns=FIX_COLS), err
+    rows = [{"fixture_id": f"fd{m['id']}", "league": comp["name"], "league_key": comp["key"],
+             "home_team": m["homeTeam"].get("name"), "away_team": m["awayTeam"].get("name"),
+             "kickoff": m.get("utcDate")} for m in data.get("matches", [])
+            if m.get("homeTeam", {}).get("name") and m.get("awayTeam", {}).get("name")]
+    return pd.DataFrame(rows, columns=FIX_COLS), ""
+
+
+def fd_results(comp: dict, season: int):
+    data, err = _fd_get(f"competitions/{comp['code']}/matches", {"season": season, "status": "FINISHED"})
+    if data is None:
+        return pd.DataFrame(columns=RESULT_COLS), err
+    rows = []
+    for m in data.get("matches", []):
+        ft = (m.get("score") or {}).get("fullTime") or {}
+        if ft.get("home") is None or ft.get("away") is None:
+            continue
+        rows.append({"fixture_id": f"fd{m['id']}", "date": (m.get("utcDate") or "")[:10],
+                     "home_team": m["homeTeam"]["name"], "away_team": m["awayTeam"]["name"],
+                     "home_goals": ft["home"], "away_goals": ft["away"],
+                     "league": comp["name"], "league_key": comp["key"]})
+    return pd.DataFrame(rows, columns=RESULT_COLS), ""
+
+
+# ══════════════════════════════════════════════════════════════
+#  API-Football (api-sports.io)
+# ══════════════════════════════════════════════════════════════
+def _apis_get(base: str, endpoint: str, params: dict):
+    if not APISPORTS_KEY:
+        return None, "APISPORTS_KEY not set"
+    if apis_budget.remaining() <= 2:
+        return None, "API-Football daily request budget used up"
+    r = http_get(f"{base}/{endpoint}", headers={"x-apisports-key": APISPORTS_KEY}, params=params,
+                 provider="apisports", min_interval=APIS_PACE)
+    apis_budget.spend(1)
+    if not r.ok:
+        return None, r.error
+    errors = (r.data or {}).get("errors")
+    if errors:   # the API answers 200 even when the plan forbids the request
+        msg = "; ".join(f"{k}: {v}" for k, v in errors.items()) if isinstance(errors, dict) else str(errors)
+        return None, msg[:200]
+    return r.data, ""
+
+
+def _league_name_ok(comp: dict, items: list) -> bool:
+    expect = comp.get("expect")
+    if not expect or not items:
+        return True
+    name = norm_text(items[0].get("league", {}).get("name", ""))
+    return expect in name
+
+
+def apis_fixtures(comp: dict, days_ahead: int, season: int):
+    today = now_utc().date()
+    data, err = _apis_get(APISPORTS_FOOTBALL_BASE, "fixtures",
+                          {"league": comp["code"], "season": season, "from": str(today),
+                           "to": str(today + timedelta(days=days_ahead))})
+    if data is None:
+        return pd.DataFrame(columns=FIX_COLS), err
+    items = data.get("response", [])
+    if not _league_name_ok(comp, items):
+        return pd.DataFrame(columns=FIX_COLS), f"league id {comp['code']} is not '{comp['name']}' - check the id"
+    rows = [{"fixture_id": f"as{i['fixture']['id']}", "league": comp["name"], "league_key": comp["key"],
+             "home_team": i["teams"]["home"]["name"], "away_team": i["teams"]["away"]["name"],
+             "kickoff": i["fixture"]["date"]} for i in items
+            if i["fixture"]["status"]["short"] in ("NS", "TBD", "PST") and i["teams"]["home"]["name"]]
+    return pd.DataFrame(rows, columns=FIX_COLS), ""
+
+
+def apis_results(comp: dict, season: int):
+    data, err = _apis_get(APISPORTS_FOOTBALL_BASE, "fixtures",
+                          {"league": comp["code"], "season": season, "status": "FT-AET-PEN"})
+    if data is None:
+        return pd.DataFrame(columns=RESULT_COLS), err
+    items = data.get("response", [])
+    if not _league_name_ok(comp, items):
+        return pd.DataFrame(columns=RESULT_COLS), f"league id {comp['code']} is not '{comp['name']}'"
+    rows = []
+    for i in items:
+        g = i.get("goals") or {}
+        ft = ((i.get("score") or {}).get("fulltime")) or {}
+        hg = ft.get("home") if ft.get("home") is not None else g.get("home")
+        ag = ft.get("away") if ft.get("away") is not None else g.get("away")
+        if hg is None or ag is None:
+            continue
+        rows.append({"fixture_id": f"as{i['fixture']['id']}", "date": i["fixture"]["date"][:10],
+                     "home_team": i["teams"]["home"]["name"], "away_team": i["teams"]["away"]["name"],
+                     "home_goals": hg, "away_goals": ag, "league": comp["name"], "league_key": comp["key"]})
+    return pd.DataFrame(rows, columns=RESULT_COLS), ""
+
+
+def apis_corners(fixture_id: str):
+    """Corner counts of one finished match (costs 1 API-Football request)."""
+    data, err = _apis_get(APISPORTS_FOOTBALL_BASE, "fixtures/statistics", {"fixture": fixture_id.replace("as", "")})
+    if data is None:
+        return None, err
+    out = []
+    for team in data.get("response", []):
+        val = next((s.get("value") for s in team.get("statistics", []) if s.get("type") == "Corner Kicks"), None)
+        out.append(val)
+    if len(out) == 2 and all(isinstance(v, int) for v in out):
+        return out, ""          # [home, away]
+    return None, "no corner data for this match"
+
+
+def apis_search_leagues(text: str):
+    data, err = _apis_get(APISPORTS_FOOTBALL_BASE, "leagues", {"search": text})
+    if data is None:
+        return [], err
+    return [(i["league"]["id"], i["league"]["name"], (i.get("country") or {}).get("name", "")) for i in data.get("response", [])], ""
+
+
+# ══════════════════════════════════════════════════════════════
+#  balldontlie (NBA)
+# ══════════════════════════════════════════════════════════════
+def bdl_games(start_date: str, end_date: str, max_pages: int = 8):
+    """Games between two dates. Returns (DataFrame, message, reached_end)."""
+    if not BALLDONTLIE_KEY:
+        return pd.DataFrame(), "BALLDONTLIE_KEY not set", True
+    rows, cursor, pages = [], None, 0
+    while pages < max_pages:
+        params = {"start_date": start_date, "end_date": end_date, "per_page": 100}
+        if cursor:
+            params["cursor"] = cursor
+        r = http_get(f"{BALLDONTLIE_BASE}/games", headers={"Authorization": BALLDONTLIE_KEY},
+                     params=params, provider="bdl", min_interval=BDL_PACE)
+        pages += 1
+        if not r.ok:
+            return pd.DataFrame(rows), r.error, False
+        for g in r.data.get("data", []):
+            final = str(g.get("status", "")).lower().startswith("final")
+            rows.append({"game_id": f"bdl{g['id']}", "date": (g.get("date") or "")[:10],
+                         "kickoff": g.get("datetime") or g.get("date"),
+                         "home_team": g["home_team"]["full_name"], "away_team": g["visitor_team"]["full_name"],
+                         "home_pts": g.get("home_team_score") if final else None,
+                         "away_pts": g.get("visitor_team_score") if final else None, "final": final})
+        cursor = (r.data.get("meta") or {}).get("next_cursor")
+        if not cursor:
+            return pd.DataFrame(rows), "", True
+    return pd.DataFrame(rows), "", False
+
+
+# ══════════════════════════════════════════════════════════════
+#  ESPN tennis (unofficial, no key)
+# ══════════════════════════════════════════════════════════════
+def _walk_matches(event: dict):
+    """ESPN nests matches under groupings (singles/doubles); older shapes use competitions directly."""
+    for c in event.get("competitions", []) or []:
+        yield event, None, c
+    for g in event.get("groupings", []) or []:
+        for c in g.get("competitions", []) or []:
+            yield event, g, c
+
+
+def espn_tennis(tour: str):
+    """Returns (upcoming, finished, message). Only singles matches."""
+    r = http_get(f"{ESPN_BASE}/tennis/{tour}/scoreboard", provider="espn", min_interval=1.0)
+    if not r.ok:
+        return [], [], r.error
+    upcoming, finished = [], []
+    for ev in (r.data or {}).get("events", []):
+        ev_name = ev.get("name") or ev.get("shortName") or ""
+        for event, grp, c in _walk_matches(ev):
+            gname = norm_text((grp or {}).get("grouping", {}).get("displayName", "") if grp else "")
+            cname = norm_text(((c.get("type") or {}).get("text")) or "")
+            if "double" in gname or "double" in cname:
+                continue
+            comps = c.get("competitors") or []
+            if len(comps) != 2:
+                continue
+            names = [((x.get("athlete") or {}).get("displayName") or (x.get("team") or {}).get("displayName")) for x in comps]
+            if not all(names) or any("/" in n for n in names):
+                continue
+            state = (((c.get("status") or {}).get("type")) or {}).get("state", "")
+            rec = {"match_id": str(c.get("id") or f"{ev.get('id')}-{names[0]}-{names[1]}"), "tour": tour,
+                   "tournament": ev_name, "a": names[0], "b": names[1],
+                   "kickoff": c.get("startDate") or c.get("date") or ev.get("date")}
+            if state == "pre":
+                upcoming.append(rec)
+            elif state == "post":
+                winners = [bool(x.get("winner")) for x in comps]
+                if sum(winners) == 1:
+                    rec["winner"] = names[winners.index(True)]
+                    finished.append(rec)
+    return upcoming, finished, ""
+
+
+def _find_rank_rows(obj, out):
+    if isinstance(obj, dict):
+        if "athlete" in obj and ("points" in obj or "current" in obj):
+            out.append(obj)
+        for v in obj.values():
+            _find_rank_rows(v, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            _find_rank_rows(v, out)
+
+
+def espn_rankings(tour: str):
+    r = http_get(f"{ESPN_BASE}/tennis/{tour}/rankings", provider="espn", min_interval=1.0)
+    if not r.ok:
+        return {}, r.error
+    rows = []
+    _find_rank_rows(r.data, rows)
+    pts = {}
+    for row in rows:
+        name = (row.get("athlete") or {}).get("displayName")
+        p = row.get("points")
+        if name and isinstance(p, (int, float)):
+            pts[name] = float(p)
+    return pts, "" if pts else "no ranking rows found"
+
+
+# ══════════════════════════════════════════════════════════════
+#  The Odds API
+# ══════════════════════════════════════════════════════════════
+def odds_sports():
+    """Active sport keys (this endpoint does not use credits)."""
+    if not ODDS_API_KEY:
+        return [], "ODDS_API_KEY not set"
+    r = http_get(f"{ODDS_API_BASE}/sports", params={"apiKey": ODDS_API_KEY}, provider="odds", min_interval=0.5)
+    if not r.ok:
+        return [], r.error
+    _record_credits(r.headers)
+    return [s for s in r.data if s.get("active")], ""
+
+
+def _record_credits(headers):
+    rem = headers.get("x-requests-remaining") if headers else None
+    if rem is not None:
+        meta = read_json("meta.json", {}) or {}
+        meta["odds_credits_remaining"] = rem
+        meta["odds_credits_checked"] = now_utc().isoformat()
+        write_json("meta.json", meta)
+
+
+def odds_events(sport_key: str, force: bool = False):
+    """Normalised events with every bookmaker's prices. Cached to save the free credits."""
+    cache = read_json("odds_cache.json", {}) or {}
+    rec = cache.get(sport_key)
+    if rec and not force:
+        age_h = (now_utc().timestamp() - rec["ts"]) / 3600
+        if age_h < ODDS_CACHE_HOURS:
+            return rec["events"], "cached"
+    if not ODDS_API_KEY:
+        return [], "ODDS_API_KEY not set"
+    markets = ODDS_MARKETS
+    cost = len(markets.split(",")) * len(ODDS_REGIONS.split(","))
+    if odds_budget.remaining() < cost:
+        return (rec or {}).get("events", []), "Odds API monthly credit budget used up"
+    r = http_get(f"{ODDS_API_BASE}/sports/{sport_key}/odds",
+                 params={"apiKey": ODDS_API_KEY, "regions": ODDS_REGIONS, "markets": markets,
+                         "oddsFormat": "decimal", "dateFormat": "iso"},
+                 provider="odds", min_interval=0.5)
+    if not r.ok:
+        return (rec or {}).get("events", []), r.error
+    odds_budget.spend(cost)
+    _record_credits(r.headers)
+    events = [_norm_odds_event(e) for e in r.data]
+    cache[sport_key] = {"ts": now_utc().timestamp(), "events": events}
+    write_json("odds_cache.json", cache)
+    return events, ""
+
+
+def _norm_odds_event(e: dict) -> dict:
+    books = {}
+    for b in e.get("bookmakers", []):
+        rec = {"title": b.get("title", b.get("key")), "h2h": {}, "totals": {}, "btts": {}}
+        for m in b.get("markets", []):
+            if m["key"] == "h2h":
+                rec["h2h"] = {o["name"]: o["price"] for o in m["outcomes"]}
+            elif m["key"] == "totals":
+                for o in m["outcomes"]:
+                    rec["totals"].setdefault(str(o.get("point")), {})[o["name"]] = o["price"]
+            elif m["key"] == "btts":
+                rec["btts"] = {o["name"]: o["price"] for o in m["outcomes"]}
+        books[b["key"]] = rec
+    return {"id": e.get("id"), "home": e.get("home_team"), "away": e.get("away_team"),
+            "commence": e.get("commence_time"), "books": books}
+
+
+def consensus(event: dict) -> dict:
+    """Average de-vigged probabilities across bookmakers, plus the best price per outcome.
+    Returns {"h2h": {name: prob}, "totals": {line: {"Over": p, "Under": p}}, "best": {key: (price, book)}}."""
+    h2h_acc, tot_acc, best = {}, {}, {}
+    pref = {b: i for i, b in enumerate(PREFERRED_BOOKMAKERS)}
+    for bkey, b in event["books"].items():
+        if len(b["h2h"]) >= 2:
+            names = list(b["h2h"])
+            probs = devig([b["h2h"][n] for n in names])
+            for n, p in zip(names, probs):
+                h2h_acc.setdefault(n, []).append(p)
+            for n in names:
+                _upd_best(best, ("h2h", n), b["h2h"][n], b["title"], bkey, pref)
+        for line, sides in b["totals"].items():
+            if "Over" in sides and "Under" in sides:
+                po, pu = devig([sides["Over"], sides["Under"]])
+                tot_acc.setdefault(line, {"Over": [], "Under": []})["Over"].append(po)
+                tot_acc[line]["Under"].append(pu)
+                _upd_best(best, ("tot", line, "Over"), sides["Over"], b["title"], bkey, pref)
+                _upd_best(best, ("tot", line, "Under"), sides["Under"], b["title"], bkey, pref)
+        if len(b["btts"]) >= 2 and "Yes" in b["btts"]:
+            for n, price in b["btts"].items():
+                _upd_best(best, ("btts", n), price, b["title"], bkey, pref)
+    avg = lambda xs: sum(xs) / len(xs)
+    # use the main total line = the one most bookmakers quote
+    totals = {l: {"Over": avg(v["Over"]), "Under": avg(v["Under"]), "n": len(v["Over"])} for l, v in tot_acc.items()}
+    return {"h2h": {n: avg(v) for n, v in h2h_acc.items()}, "totals": totals, "best": best}
+
+
+def _upd_best(best, key, price, title, bkey, pref):
+    """Preferred bookmaker wins if it quotes the outcome; otherwise the highest price."""
+    cur = best.get(key)
+    rank = pref.get(bkey, 999)
+    if cur is None or rank < cur[3] or (rank == cur[3] and price > cur[0]):
+        best[key] = (price, title, bkey, rank)
+
+
+def main_total_line(cons: dict):
+    if not cons["totals"]:
+        return None
+    return float(max(cons["totals"].items(), key=lambda kv: kv[1]["n"])[0])
+
+
+def match_odds_event(events: list, home: str, away: str, same):
+    for e in events:
+        if e["home"] and e["away"] and same(e["home"], home) and same(e["away"], away):
+            return e
+    return None
+
+
+def odds_key_for(comp: dict, sports: list) -> list:
+    """Active Odds API keys for a competition. Uses the fixed keys, plus a text hint for
+    competitions whose key we do not know (nations league, AFCON, tennis tournaments)."""
+    active = {s["key"]: s for s in sports}
+    keys = [k for k in comp.get("odds", []) if k in active]
+    hint = comp.get("odds_hint")
+    if hint:
+        for k, s in active.items():
+            text = norm_text(k + " " + s.get("title", ""))
+            if hint.startswith("tennis"):
+                if k.startswith(hint) and k not in keys:
+                    keys.append(k)
+            elif hint in text and k not in keys:
+                keys.append(k)
+    return keys

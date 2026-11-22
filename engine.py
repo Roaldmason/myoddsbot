@@ -1,0 +1,615 @@
+# ============================================================
+#  engine.py - refresh data, fit models, build every pick
+#  and save them to data/picks.json for the Telegram bot.
+# ============================================================
+import logging
+import os
+import threading
+from datetime import datetime, timedelta, timezone
+
+import pandas as pd
+
+import sources as src
+from config import (BALLDONTLIE_KEY, COMPETITIONS, COMP_BY_KEY, FIXTURE_DAYS_AHEAD, MODEL_WEIGHT, SEASON,
+                    VALUE_EDGE, APISPORTS_KEY, FOOTBALL_DATA_KEY, ODDS_API_KEY)
+from models import (market_implied_lambdas, BasketballModel, CornerModel, GoalModel, backtest_football, basketball_selections, elo_from_points,
+                    elo_update, elo_win_prob, est_odds, football_probabilities, football_selections, norm_team,
+                    same_player, same_team, tennis_selections)
+from store import now_utc, path, read_json, write_json
+
+logger = logging.getLogger(__name__)
+_refresh_lock = threading.Lock()
+NAME2KEY = {c["name"]: c["key"] for c in COMPETITIONS}
+CORNER_LINES = (8.5, 9.5, 10.5)
+MIN_CORNER_MATCHES = 200
+
+
+def _say(progress, msg):
+    logger.info(msg)
+    if progress:
+        try:
+            progress(msg)
+        except Exception:  # a failing progress callback must never stop a refresh
+            pass
+
+
+def _note_once(notes, seen, key, text):
+    """Provider-wide problems (e.g. a plan restriction) are reported once, not once per competition."""
+    if key not in seen:
+        seen.add(key)
+        notes.append(text)
+
+
+def _meta():
+    return read_json("meta.json", {}) or {}
+
+
+def _stale(meta, key, hours):
+    ts = meta.get(key)
+    return ts is None or (now_utc().timestamp() - ts) > hours * 3600
+
+
+# ══════════════════════════════════════════════════════════════
+#  Football history
+# ══════════════════════════════════════════════════════════════
+def load_football_history() -> pd.DataFrame:
+    p = path("football_history.csv")
+    if os.path.exists(p):
+        df = pd.read_csv(p)
+    else:
+        seed = path("all_results.csv")      # the file the first version of the bot saved
+        df = pd.read_csv(seed) if os.path.exists(seed) else pd.DataFrame(columns=src.RESULT_COLS)
+        if not df.empty:
+            df["league_key"] = df["league"].map(NAME2KEY).fillna("X")
+            df["fixture_id"] = df["fixture_id"].astype(str)
+    return df.reindex(columns=src.RESULT_COLS)
+
+
+def _merge_history(old: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
+    if new.empty:
+        return old
+    df = pd.concat([old, new], ignore_index=True)
+    df["_k"] = df["date"].astype(str) + "|" + df["home_team"].map(norm_team) + "|" + df["away_team"].map(norm_team)
+    df = df.drop_duplicates("_k", keep="last").drop(columns="_k").sort_values("date")
+    return df.reset_index(drop=True)
+
+
+def update_football_results(notes, progress):
+    hist = load_football_history()
+    meta = _meta()
+    seen_err, blocked = set(), set()
+    for comp in COMPETITIONS:
+        if comp["sport"] != "football":
+            continue
+        if comp["src"] == "fd" and not FOOTBALL_DATA_KEY:
+            continue
+        if comp["src"] == "apisports" and not APISPORTS_KEY:
+            continue
+        for season in (SEASON - 1, SEASON):
+            mkey = f"res:{comp['key']}:{season}"
+            if not _stale(meta, mkey, 9999 if season < SEASON else 12):
+                continue
+            if (comp["src"], season) in blocked:
+                continue
+            _say(progress, f"Results {comp['name']} {season} ...")
+            df, err = (src.fd_results(comp, season) if comp["src"] == "fd" else src.apis_results(comp, season))
+            if err:
+                if comp["src"] == "apisports" and ("plan" in err.lower() or "access" in err.lower()):
+                    blocked.add((comp["src"], season))
+                    _note_once(notes, seen_err, ("plan", season),
+                               f"API-Football season {season}: {err} (affects Europa/Conference/Nations League/AFCON results)")
+                else:
+                    notes.append(f"{comp['name']} {season} results: {err}")
+                if "budget" in err:
+                    break
+                continue
+            hist = _merge_history(hist, df)
+            meta[mkey] = now_utc().timestamp()
+    hist.to_csv(path("football_history.csv"), index=False)
+    write_json("meta.json", meta)
+    return hist
+
+
+def collect_corners(max_calls: int = 40, progress=None) -> str:
+    """Slowly build a corner-stats table from API-Football (1 request per match)."""
+    if not APISPORTS_KEY:
+        return "APISPORTS_KEY not set - corners need API-Football"
+    fin_p, cor_p = path("apis_finished.csv"), path("corner_stats.csv")
+    meta = _meta()
+    fin = pd.read_csv(fin_p) if os.path.exists(fin_p) else pd.DataFrame(columns=src.RESULT_COLS)
+    if _stale(meta, "apis_finished_ts", 24):
+        for comp in COMPETITIONS:
+            code = comp.get("apis_code")
+            if not code:
+                continue
+            c2 = dict(comp, code=code, expect=None)
+            df, err = src.apis_results(c2, SEASON)
+            if not err:
+                fin = _merge_history(fin, df)
+        fin.to_csv(fin_p, index=False)
+        meta["apis_finished_ts"] = now_utc().timestamp()
+        write_json("meta.json", meta)
+    cor = pd.read_csv(cor_p) if os.path.exists(cor_p) else pd.DataFrame(
+        columns=["fixture_id", "date", "home_team", "away_team", "home_corners", "away_corners", "league_key"])
+    todo = fin[~fin["fixture_id"].isin(cor["fixture_id"])].sort_values("date", ascending=False)
+    rows, calls = [], 0
+    for r in todo.itertuples():
+        if calls >= max_calls or src.apis_budget.remaining() <= 25:
+            break
+        vals, err = src.apis_corners(r.fixture_id)
+        calls += 1
+        if vals is None:
+            if "budget" in err:
+                break
+            vals = [None, None]
+        rows.append({"fixture_id": r.fixture_id, "date": r.date, "home_team": r.home_team, "away_team": r.away_team,
+                     "home_corners": vals[0], "away_corners": vals[1], "league_key": r.league_key})
+    if rows:
+        cor = pd.concat([cor, pd.DataFrame(rows)], ignore_index=True)
+        cor.to_csv(cor_p, index=False)
+    have = int(cor[["home_corners", "away_corners"]].notna().all(axis=1).sum())
+    return f"corner table: {have} matches with data (+{len(rows)} requested now). Needs {MIN_CORNER_MATCHES} to switch on."
+
+
+def _canon(df: pd.DataFrame, cols=("home_team", "away_team")) -> pd.DataFrame:
+    d = df.copy()
+    for c in cols:
+        d[c] = d[c].map(norm_team)
+    return d
+
+
+def _resolve(model, name: str):
+    """Find a team in the fitted model even if the provider spells it differently."""
+    c = norm_team(name)
+    if c in model.teams:
+        return c
+    for t in model.teams:
+        if same_team(t, c):
+            return t
+    return None
+
+
+# ══════════════════════════════════════════════════════════════
+#  Prices
+# ══════════════════════════════════════════════════════════════
+def _price_for(code, ev, cons):
+    """(price, bookmaker title) for a selection code, or (None, None)."""
+    if not code or not ev or not cons:
+        return None, None
+    best = cons["best"]
+    if code in ("H", "A", "D"):
+        name = {"H": ev["home"], "A": ev["away"], "D": "Draw"}[code]
+        hit = best.get(("h2h", name))
+    elif code.startswith(("O", "U")):
+        hit = best.get(("tot", code[1:], "Over" if code[0] == "O" else "Under"))
+    elif code.startswith("BTTS"):
+        hit = best.get(("btts", "Yes" if code.endswith("Y") else "No"))
+    else:
+        hit = None
+    return (hit[0], hit[1]) if hit else (None, None)
+
+
+def _records(sels, ev, cons):
+    out = []
+    for market, label, prob, code in sels:
+        price, book = _price_for(code, ev, cons)
+        rec = {"market": market, "label": label, "prob": round(prob, 4)}
+        if price:
+            rec.update(odds=round(price, 2), odds_src="live", book=book, edge=round(prob - 1 / price, 4),
+                       value=bool(prob - 1 / price >= VALUE_EDGE and prob >= 0.5))
+        else:
+            rec.update(odds=est_odds(prob), odds_src="est", book=None, edge=None, value=False)
+        out.append(rec)
+    return out
+
+
+def _blend(model_p, market_p):
+    return MODEL_WEIGHT * model_p + (1 - MODEL_WEIGHT) * market_p
+
+
+def _within(kickoff, days):
+    t = pd.to_datetime(kickoff, utc=True, errors="coerce")
+    if pd.isna(t):
+        return False
+    now = pd.Timestamp(now_utc())
+    return now - pd.Timedelta(minutes=5) <= t <= now + pd.Timedelta(days=days)
+
+
+# ══════════════════════════════════════════════════════════════
+#  Football predictions
+# ══════════════════════════════════════════════════════════════
+def _fit_goal_models(hist, notes):
+    models = {}
+    groups = {c["key"]: c.get("group", "club") for c in COMPETITIONS}
+    hist = hist.copy()
+    hist["group"] = hist["league_key"].map(groups).fillna("club")
+    for g, sub in hist.groupby("group"):
+        m = GoalModel().fit(_canon(sub))
+        if m.fitted:
+            models[g] = m
+        else:
+            notes.append(f"{g} goals model: not enough results ({len(sub)})")
+    return models
+
+
+def _fit_corner_model():
+    p = path("corner_stats.csv")
+    if not os.path.exists(p):
+        return None, 0
+    df = pd.read_csv(p).dropna(subset=["home_corners", "away_corners"])
+    if len(df) < MIN_CORNER_MATCHES:
+        return None, len(df)
+    m = CornerModel().fit(_canon(df))
+    return (m if m.fitted else None), len(df)
+
+
+def _market_only_football(comp, events, notes_seen, matches):
+    """No usable results data: derive goal rates from bookmaker consensus and price every market from them."""
+    for ev in events:
+        if not ev["home"] or not ev["away"] or not _within(ev["commence"], FIXTURE_DAYS_AHEAD):
+            continue
+        cons = src.consensus(ev)
+        mk = {"H": None, "D": None, "A": None}
+        for name, p in cons["h2h"].items():
+            if name == "Draw":
+                mk["D"] = p
+            elif same_team(name, ev["home"]):
+                mk["H"] = p
+            elif same_team(name, ev["away"]):
+                mk["A"] = p
+        if any(v is None for v in mk.values()):
+            continue
+        t25 = cons["totals"].get("2.5")
+        lh, la = market_implied_lambdas(mk["H"], mk["D"], mk["A"], t25["Over"] if t25 else None)
+        pr = football_probabilities(lh, la)
+        sels = football_selections(ev["home"], ev["away"], pr)
+        matches.append({
+            "id": f"{comp['key']}:{ev['id']}", "sport": "football", "league_key": comp["key"], "league": comp["name"],
+            "home": ev["home"], "away": ev["away"], "kickoff": str(ev["commence"]), "source": "market",
+            "info": {"xg_home": round(lh, 2), "xg_away": round(la, 2)}, "selections": _records(sels, ev, cons)})
+
+
+def _fallback_football(comp, sports_active, notes, seen, matches):
+    """Bookmaker prices still give a full set of markets when free results data is unavailable."""
+    if not ODDS_API_KEY:
+        _note_once(notes, seen, ("noodds", comp["key"]), f"{comp['name']}: no free data and no ODDS_API_KEY - skipped")
+        return
+    keys = src.odds_key_for(comp, sports_active)
+    if not keys:
+        _note_once(notes, seen, ("nokey", comp["key"]), f"{comp['name']}: no active bookmaker feed right now (competition may be off-season)")
+        return
+    for k in keys:
+        ev, oerr = src.odds_events(k)
+        if oerr and oerr != "cached":
+            notes.append(f"Odds {k}: {oerr}")
+        _market_only_football(comp, ev, seen, matches)
+
+
+def predict_football(progress, notes, sports_active):
+    days = FIXTURE_DAYS_AHEAD
+    seen_err = set()
+    hist = update_football_results(notes, progress)
+    goal_models = _fit_goal_models(hist, notes)
+    corner_model, n_corner = _fit_corner_model()
+    if corner_model is None:
+        notes.append(f"Corners: not enough corner data yet ({n_corner}/{MIN_CORNER_MATCHES} matches) - corner picks are off")
+
+    matches = []
+    for comp in COMPETITIONS:
+        if comp["sport"] != "football":
+            continue
+        fx, err = None, None
+        usable = (comp["src"] == "fd" and FOOTBALL_DATA_KEY) or (comp["src"] == "apisports" and APISPORTS_KEY)
+        if usable:
+            _say(progress, f"Fixtures {comp['name']} ...")
+            if comp["src"] == "fd":
+                fx, err = src.fd_fixtures(comp, days)
+            else:
+                fx, err = src.apis_fixtures(comp, days, SEASON)
+        if err or not usable:
+            if err:
+                if "plan" in err.lower() or "access" in err.lower():
+                    _note_once(notes, seen_err, ("fxplan", err), f"API-Football fixtures: {err}")
+                else:
+                    notes.append(f"{comp['name']} fixtures: {err}")
+            if comp["src"] == "apisports":
+                _fallback_football(comp, sports_active, notes, seen_err, matches)
+            continue
+        fx = fx[fx["kickoff"].map(lambda k: _within(k, days))]
+        if fx.empty:
+            continue
+        model = goal_models.get(comp.get("group", "club"))
+        if model is None and comp["src"] == "apisports":
+            _fallback_football(comp, sports_active, notes, seen_err, matches)
+            continue
+        events = []
+        keys = src.odds_key_for(comp, sports_active) if ODDS_API_KEY else []
+        for k in keys:
+            ev, oerr = src.odds_events(k)
+            if oerr and oerr != "cached":
+                notes.append(f"Odds {k}: {oerr}")
+            events += ev
+        for r in fx.itertuples():
+            if model is None:
+                continue
+            h, a = _resolve(model, r.home_team), _resolve(model, r.away_team)
+            if h is None or a is None:
+                notes.append(f"Skipped {r.home_team} v {r.away_team}: no history for "
+                             f"{r.home_team if h is None else r.away_team}")
+                continue
+            lh, la = model.lambdas(h, a, comp["key"])
+            pr = football_probabilities(lh, la)
+            ev = src.match_odds_event(events, r.home_team, r.away_team, same_team)
+            cons = src.consensus(ev) if ev else None
+            source = "model"
+            if cons and cons["h2h"]:
+                mk = {"H": None, "D": None, "A": None}
+                for name, p in cons["h2h"].items():
+                    if name == "Draw":
+                        mk["D"] = p
+                    elif same_team(name, r.home_team):
+                        mk["H"] = p
+                    elif same_team(name, r.away_team):
+                        mk["A"] = p
+                if all(v is not None for v in mk.values()):
+                    bl = {"H": _blend(pr["home"], mk["H"]), "D": _blend(pr["draw"], mk["D"]), "A": _blend(pr["away"], mk["A"])}
+                    s = sum(bl.values())
+                    pr["home"], pr["draw"], pr["away"] = bl["H"] / s, bl["D"] / s, bl["A"] / s
+                    source = "model+market"
+                tl = cons["totals"].get("2.5")
+                if tl:
+                    pr["over"][2.5] = _blend(pr["over"][2.5], tl["Over"])
+            corner_probs = None
+            if corner_model:
+                ch, ca = _resolve(corner_model, r.home_team), _resolve(corner_model, r.away_team)
+                if ch and ca:
+                    corner_probs = {ln: corner_model.over_prob(ch, ca, comp["key"], ln) for ln in CORNER_LINES}
+            sels = football_selections(r.home_team, r.away_team, pr, corner_probs)
+            matches.append({
+                "id": f"{comp['key']}:{r.fixture_id}", "sport": "football", "league_key": comp["key"], "league": comp["name"],
+                "home": r.home_team, "away": r.away_team, "kickoff": str(r.kickoff), "source": source,
+                "info": {"xg_home": round(lh, 2), "xg_away": round(la, 2)},
+                "selections": _records(sels, ev, cons)})
+    return matches
+
+
+# ══════════════════════════════════════════════════════════════
+#  Basketball
+# ══════════════════════════════════════════════════════════════
+def _update_nba(notes, progress, full):
+    p = path("nba_games.csv")
+    hist = pd.read_csv(p) if os.path.exists(p) else pd.DataFrame()
+    today = now_utc().date()
+    if hist.empty:
+        start = datetime(SEASON - 1, 10, 1).date()
+    else:
+        done = hist[hist["final"] == True]  # noqa: E712
+        start = (pd.to_datetime(done["date"]).max().date() - timedelta(days=1)) if not done.empty else datetime(SEASON - 1, 10, 1).date()
+    _say(progress, f"NBA results from {start} ...")
+    df, err, reached = src.bdl_games(str(start), str(today), max_pages=60 if full else 8)
+    if err:
+        notes.append(f"NBA results: {err}")
+    if not df.empty:
+        hist = pd.concat([hist, df], ignore_index=True).drop_duplicates("game_id", keep="last")
+        hist.to_csv(p, index=False)
+    if not reached and not err:
+        notes.append("NBA history is still loading (free API = 5 requests/min); it will finish over the next refreshes")
+    return hist
+
+
+def predict_nba(progress, notes, sports_active):
+    comp = COMP_BY_KEY["NBA"]
+    if not BALLDONTLIE_KEY:
+        notes.append("NBA: BALLDONTLIE_KEY not set")
+        return []
+    hist = _update_nba(notes, progress, full=False)
+    done = hist[hist["final"] == True] if not hist.empty else hist  # noqa: E712
+    model = BasketballModel().fit(done) if len(done) else BasketballModel()
+    if not model.fitted:
+        notes.append(f"NBA: not enough finished games yet ({len(done)})")
+        return []
+    today = now_utc().date()
+    fx, err, _ = src.bdl_games(str(today), str(today + timedelta(days=FIXTURE_DAYS_AHEAD)), max_pages=2)
+    if err:
+        notes.append(f"NBA fixtures: {err}")
+        return []
+    fx = fx[fx["final"] == False]  # noqa: E712
+    events = []
+    for k in (src.odds_key_for(comp, sports_active) if ODDS_API_KEY else []):
+        ev, oerr = src.odds_events(k)
+        if oerr and oerr != "cached":
+            notes.append(f"Odds {k}: {oerr}")
+        events += ev
+    out = []
+    for r in fx.itertuples():
+        if not _within(r.kickoff, FIXTURE_DAYS_AHEAD):
+            continue
+        pred = model.predict(r.home_team, r.away_team)
+        if not pred:
+            continue
+        ev = src.match_odds_event(events, r.home_team, r.away_team, same_team)
+        cons = src.consensus(ev) if ev else None
+        line, source = None, "model"
+        if cons and cons["h2h"]:
+            line = src.main_total_line(cons)
+            ph = next((p for n, p in cons["h2h"].items() if same_team(n, r.home_team)), None)
+            if ph is not None:
+                # nudge the expected margin so the model's win probability moves toward the market
+                from scipy.stats import norm
+                target = _blend(float(norm.cdf(pred["margin"] / pred["sd_margin"])), ph)
+                pred["margin"] = float(norm.ppf(min(0.995, max(0.005, target))) * pred["sd_margin"])
+                source = "model+market"
+            if line:
+                pred["total"] = _blend(pred["total"], float(line))     # market total line is its median forecast
+        sels = basketball_selections(r.home_team, r.away_team, pred, line)
+        out.append({"id": f"NBA:{r.game_id}", "sport": "basketball", "league_key": "NBA", "league": "NBA",
+                    "home": r.home_team, "away": r.away_team, "kickoff": str(r.kickoff), "source": source,
+                    "info": {"margin": round(pred["margin"], 1), "total": round(pred["total"], 1)},
+                    "selections": _records(sels, ev, cons)})
+    return out
+
+
+def predict_euroleague(progress, notes, sports_active):
+    """No free EuroLeague results feed was verified, so these picks come from bookmaker consensus only."""
+    comp = COMP_BY_KEY["EUROLEAGUE"]
+    if not ODDS_API_KEY:
+        notes.append("EuroLeague: needs ODDS_API_KEY (prices are the only data source)")
+        return []
+    out = []
+    for k in src.odds_key_for(comp, sports_active):
+        events, err = src.odds_events(k)
+        if err and err != "cached":
+            notes.append(f"Odds {k}: {err}")
+        for ev in events:
+            if not _within(ev["commence"], FIXTURE_DAYS_AHEAD):
+                continue
+            cons = src.consensus(ev)
+            sels = []
+            for name, p in cons["h2h"].items():
+                if same_team(name, ev["home"]):
+                    sels.append(("Moneyline", f"{ev['home']} Win", p, "H"))
+                elif same_team(name, ev["away"]):
+                    sels.append(("Moneyline", f"{ev['away']} Win", p, "A"))
+            line = src.main_total_line(cons)
+            if line:
+                t = cons["totals"][str(line)]
+                sels += [("Total Points", f"Over {line}", t["Over"], f"O{line}"), ("Total Points", f"Under {line}", t["Under"], f"U{line}")]
+            if sels:
+                out.append({"id": f"EUROLEAGUE:{ev['id']}", "sport": "basketball", "league_key": "EUROLEAGUE", "league": "EuroLeague",
+                            "home": ev["home"], "away": ev["away"], "kickoff": ev["commence"], "source": "market",
+                            "info": {"total": line}, "selections": _records(sels, ev, cons)})
+    return out
+
+
+# ══════════════════════════════════════════════════════════════
+#  Tennis
+# ══════════════════════════════════════════════════════════════
+def _best_of(tour, tournament):
+    t = tournament.lower()
+    slam = any(x in t for x in ("australian open", "roland garros", "french open", "wimbledon", "us open"))
+    return 5 if (tour == "atp" and slam) else 3
+
+
+def predict_tennis(progress, notes, sports_active):
+    store = read_json("tennis_elo.json", {"players": {}, "seen": []}) or {"players": {}, "seen": []}
+    players, seen = store["players"], set(store["seen"])
+    out = []
+    for comp in (COMP_BY_KEY["ATP"], COMP_BY_KEY["WTA"]):
+        tour = comp["code"]
+        _say(progress, f"Tennis {tour.upper()} ...")
+        pts, rerr = src.espn_rankings(tour)
+        if rerr:
+            notes.append(f"{tour.upper()} rankings: {rerr}")
+        for name, p in pts.items():
+            players.setdefault(name, {"elo": elo_from_points(p), "n": 0, "prior": True})
+        upcoming, finished, err = src.espn_tennis(tour)
+        if err:
+            notes.append(f"{tour.upper()} scoreboard: {err}")
+            continue
+        for m in finished:                       # learn from completed matches once
+            if m["match_id"] in seen:
+                continue
+            a, b = players.get(m["a"]), players.get(m["b"])
+            if a and b:
+                a["elo"], b["elo"] = elo_update(a["elo"], a["n"], b["elo"], b["n"], m["winner"] == m["a"])
+                a["n"] += 1; b["n"] += 1
+            seen.add(m["match_id"])
+        events = []
+        if upcoming and ODDS_API_KEY:
+            for k in src.odds_key_for(comp, sports_active):
+                ev, oerr = src.odds_events(k)
+                if oerr and oerr != "cached":
+                    notes.append(f"Odds {k}: {oerr}")
+                events += ev
+        for m in upcoming:
+            if not _within(m["kickoff"], FIXTURE_DAYS_AHEAD):
+                continue
+            a, b = players.get(m["a"]), players.get(m["b"])
+            if not a or not b:
+                notes.append(f"Skipped {m['a']} v {m['b']}: player not in rankings")
+                continue
+            p = elo_win_prob(a["elo"], b["elo"])
+            ev = next((e for e in events if e["home"] and e["away"] and (
+                (same_player(e["home"], m["a"]) and same_player(e["away"], m["b"])) or
+                (same_player(e["home"], m["b"]) and same_player(e["away"], m["a"])))), None)
+            cons, source = (src.consensus(ev) if ev else None), "model"
+            if cons and cons["h2h"]:
+                pa = next((q for n, q in cons["h2h"].items() if same_player(n, m["a"])), None)
+                if pa is not None:
+                    p, source = _blend(p, pa), "model+market"
+            sels = tennis_selections(m["a"], m["b"], p, _best_of(tour, m["tournament"]))
+            if ev and not same_player(ev["home"], m["a"]):
+                ev = dict(ev, home=ev["away"], away=ev["home"])      # make "H" mean player A for pricing
+            out.append({"id": f"{comp['key']}:{m['match_id']}", "sport": "tennis", "league_key": comp["key"],
+                        "league": m["tournament"] or comp["name"], "home": m["a"], "away": m["b"],
+                        "kickoff": m["kickoff"], "source": source,
+                        "info": {"elo_a": round(a["elo"]), "elo_b": round(b["elo"]), "best_of": _best_of(tour, m["tournament"])},
+                        "selections": _records(sels, ev, cons)})
+    store["players"], store["seen"] = players, list(seen)[-6000:]
+    write_json("tennis_elo.json", store)
+    return out
+
+
+# ══════════════════════════════════════════════════════════════
+#  Public API
+# ══════════════════════════════════════════════════════════════
+def refresh(progress=None) -> dict:
+    """Fetch data, run every model, save picks. Safe to call from a thread; one run at a time."""
+    if not _refresh_lock.acquire(blocking=False):
+        return {"ok": False, "notes": ["A refresh is already running"], "matches": 0}
+    try:
+        notes, matches = [], []
+        sports_active = []
+        if ODDS_API_KEY:
+            sports_active, err = src.odds_sports()
+            if err:
+                notes.append(f"Odds API: {err}")
+        for fn in (predict_football, predict_nba, predict_euroleague, predict_tennis):
+            try:
+                matches += fn(progress, notes, sports_active)
+            except Exception as e:      # one sport failing must not kill the others
+                logger.exception("%s failed", fn.__name__)
+                notes.append(f"{fn.__name__} crashed: {type(e).__name__}: {e}")
+        matches.sort(key=lambda m: str(m["kickoff"]))
+        notes = list(dict.fromkeys(notes))
+        data = {"generated_at": now_utc().isoformat(), "notes": notes, "matches": matches}
+        write_json("picks.json", data)
+        _say(progress, f"Done: {len(matches)} matches")
+        return {"ok": True, "notes": notes, "matches": len(matches)}
+    finally:
+        _refresh_lock.release()
+
+
+def load_picks() -> dict | None:
+    return read_json("picks.json", None)
+
+
+def picks_age_hours() -> float | None:
+    d = load_picks()
+    if not d:
+        return None
+    t = pd.to_datetime(d["generated_at"], utc=True)
+    return (pd.Timestamp(now_utc()) - t).total_seconds() / 3600
+
+
+def upcoming_matches(sport: str | None = None, league_key: str | None = None) -> list:
+    d = load_picks() or {"matches": []}
+    out = []
+    for m in d["matches"]:
+        if sport and m["sport"] != sport:
+            continue
+        if league_key and m["league_key"].upper() != league_key.upper():
+            continue
+        if _within(m["kickoff"], 30):
+            out.append(m)
+    return out
+
+
+def run_backtest() -> dict:
+    hist = load_football_history()
+    hist = hist[hist["league_key"].isin([k for k, c in COMP_BY_KEY.items() if c.get("group", "club") == "club"])]
+    res = backtest_football(_canon(hist))
+    meta = _meta()
+    meta["backtest"] = res
+    write_json("meta.json", meta)
+    return res

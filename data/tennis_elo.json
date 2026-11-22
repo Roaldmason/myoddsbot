@@ -1,0 +1,1653 @@
+{
+ "players": {
+  "Alexander Zverev": {
+   "elo": 1940.6727418803403,
+   "n": 4,
+   "prior": true
+  },
+  "Jannik Sinner": {
+   "elo": 1792.629542552779,
+   "n": 0,
+   "prior": true
+  },
+  "Carlos Alcaraz": {
+   "elo": 1906.5550802693956,
+   "n": 4,
+   "prior": true
+  },
+  "Ben Shelton": {
+   "elo": 1715.691377629543,
+   "n": 4,
+   "prior": true
+  },
+  "Daniil Medvedev": {
+   "elo": 1713.6645807226973,
+   "n": 4,
+   "prior": true
+  },
+  "Flavio Cobolli": {
+   "elo": 1528.3948112808264,
+   "n": 3,
+   "prior": true
+  },
+  "Arthur Fils": {
+   "elo": 1646.039239755922,
+   "n": 3,
+   "prior": true
+  },
+  "Frances Tiafoe": {
+   "elo": 1616.7418632304687,
+   "n": 3,
+   "prior": true
+  },
+  "Alex de Minaur": {
+   "elo": 1658.2889702614016,
+   "n": 0,
+   "prior": true
+  },
+  "Taylor Fritz": {
+   "elo": 1763.677711089208,
+   "n": 2,
+   "prior": true
+  },
+  "Rafael Jodar": {
+   "elo": 1519.813656129547,
+   "n": 3,
+   "prior": true
+  },
+  "Novak Djokovic": {
+   "elo": 1640.5041991236471,
+   "n": 0,
+   "prior": true
+  },
+  "Tommy Paul": {
+   "elo": 1639.8377611254598,
+   "n": 0,
+   "prior": true
+  },
+  "Felix Auger-Aliassime": {
+   "elo": 1637.1373878910226,
+   "n": 0,
+   "prior": true
+  },
+  "Jiri Lehecka": {
+   "elo": 1621.4501149859814,
+   "n": 0,
+   "prior": true
+  },
+  "Jakub Mensik": {
+   "elo": 1619.3820026016112,
+   "n": 0,
+   "prior": true
+  },
+  "Alejandro Davidovich Fokina": {
+   "elo": 1619.3820026016112,
+   "n": 0,
+   "prior": true
+  },
+  "Casper Ruud": {
+   "elo": 1536.3579739703705,
+   "n": 1,
+   "prior": true
+  },
+  "Brandon Nakashima": {
+   "elo": 1611.8736008910319,
+   "n": 0,
+   "prior": true
+  },
+  "Francisco Cerundolo": {
+   "elo": 1603.9058923351915,
+   "n": 0,
+   "prior": true
+  },
+  "Luciano Darderi": {
+   "elo": 1600.3361253452792,
+   "n": 0,
+   "prior": true
+  },
+  "Learner Tien": {
+   "elo": 1599.4281889562228,
+   "n": 0,
+   "prior": true
+  },
+  "Andrey Rublev": {
+   "elo": 1595.7318177929328,
+   "n": 0,
+   "prior": true
+  },
+  "Karen Khachanov": {
+   "elo": 1588.9995570784592,
+   "n": 0,
+   "prior": true
+  },
+  "Lorenzo Musetti": {
+   "elo": 1641.79193709533,
+   "n": 3,
+   "prior": true
+  },
+  "Alexander Bublik": {
+   "elo": 1582.5934063625434,
+   "n": 0,
+   "prior": true
+  },
+  "Valentin Vacherot": {
+   "elo": 1575.855909293968,
+   "n": 0,
+   "prior": true
+  },
+  "Alexander Blockx": {
+   "elo": 1564.4531544143094,
+   "n": 0,
+   "prior": true
+  },
+  "Tomas Martin Etcheverry": {
+   "elo": 1497.9768795069517,
+   "n": 1,
+   "prior": true
+  },
+  "Hubert Hurkacz": {
+   "elo": 1563.256009594468,
+   "n": 0,
+   "prior": true
+  },
+  "Alejandro Tabilo": {
+   "elo": 1620.5281259945318,
+   "n": 3,
+   "prior": true
+  },
+  "Ignacio Buse": {
+   "elo": 1554.5530763834317,
+   "n": 0,
+   "prior": true
+  },
+  "Arthur Fery": {
+   "elo": 1553.6930841879507,
+   "n": 0,
+   "prior": true
+  },
+  "Luca Van Assche": {
+   "elo": 1552.130646940995,
+   "n": 0,
+   "prior": true
+  },
+  "Alex Michelsen": {
+   "elo": 1582.228709530327,
+   "n": 3,
+   "prior": true
+  },
+  "Stefanos Tsitsipas": {
+   "elo": 1546.6008112395186,
+   "n": 0,
+   "prior": true
+  },
+  "Jan-Lennard Struff": {
+   "elo": 1539.8699309833448,
+   "n": 0,
+   "prior": true
+  },
+  "Matteo Arnaldi": {
+   "elo": 1536.270845284358,
+   "n": 0,
+   "prior": true
+  },
+  "Ugo Humbert": {
+   "elo": 1585.1879432652631,
+   "n": 3,
+   "prior": true
+  },
+  "Botic Van De Zandschulp": {
+   "elo": 1532.1629908943605,
+   "n": 0,
+   "prior": true
+  },
+  "Nuno Borges": {
+   "elo": 1528.131534449619,
+   "n": 0,
+   "prior": true
+  },
+  "Daniel Merida": {
+   "elo": 1527.7109098887363,
+   "n": 0,
+   "prior": true
+  },
+  "Matteo Berrettini": {
+   "elo": 1526.2279371108857,
+   "n": 0,
+   "prior": true
+  },
+  "Zizou Bergs": {
+   "elo": 1525.9079492024246,
+   "n": 0,
+   "prior": true
+  },
+  "Quentin Halys": {
+   "elo": 1439.0129907717053,
+   "n": 1,
+   "prior": true
+  },
+  "Joao Fonseca": {
+   "elo": 1523.7543738142874,
+   "n": 0,
+   "prior": true
+  },
+  "Arthur Gea": {
+   "elo": 1517.7553852894114,
+   "n": 0,
+   "prior": true
+  },
+  "Mariano Navone": {
+   "elo": 1512.299307727047,
+   "n": 0,
+   "prior": true
+  },
+  "Tallon Griekspoor": {
+   "elo": 1509.4225392754872,
+   "n": 0,
+   "prior": true
+  },
+  "Denis Shapovalov": {
+   "elo": 1506.9757378901134,
+   "n": 0,
+   "prior": true
+  },
+  "Thiago Agustin Tirante": {
+   "elo": 1734.70716187042,
+   "n": 4,
+   "prior": true
+  },
+  "Sebastian Baez": {
+   "elo": 1505.1100017896342,
+   "n": 0,
+   "prior": true
+  },
+  "Cameron Norrie": {
+   "elo": 1517.331890024732,
+   "n": 2,
+   "prior": true
+  },
+  "Juan Manuel Cerundolo": {
+   "elo": 1454.5782212816412,
+   "n": 1,
+   "prior": true
+  },
+  "Raphael Collignon": {
+   "elo": 1495.762607192518,
+   "n": 0,
+   "prior": true
+  },
+  "Adolfo Daniel Vallejo": {
+   "elo": 1436.7121299941193,
+   "n": 1,
+   "prior": true
+  },
+  "Jaime Faria": {
+   "elo": 1492.076887028177,
+   "n": 0,
+   "prior": true
+  },
+  "Arthur Rinderknech": {
+   "elo": 1421.7842230839697,
+   "n": 1,
+   "prior": true
+  },
+  "Rinky Hijikata": {
+   "elo": 1487.5691649665903,
+   "n": 0,
+   "prior": true
+  },
+  "Tomas Machac": {
+   "elo": 1416.5081799138197,
+   "n": 1,
+   "prior": true
+  },
+  "Adrian Mannarino": {
+   "elo": 1364.672719828427,
+   "n": 2,
+   "prior": true
+  },
+  "Mattia Bellucci": {
+   "elo": 1483.1966625221316,
+   "n": 0,
+   "prior": true
+  },
+  "Fabian Marozsan": {
+   "elo": 1482.602415906694,
+   "n": 0,
+   "prior": true
+  },
+  "Miomir Kecmanovic": {
+   "elo": 1547.5500742690697,
+   "n": 1,
+   "prior": true
+  },
+  "Camilo Ugo Carabelli": {
+   "elo": 1478.0570126849077,
+   "n": 0,
+   "prior": true
+  },
+  "Facundo Diaz Acosta": {
+   "elo": 1476.661883231705,
+   "n": 0,
+   "prior": true
+  },
+  "Yannick Hanfmann": {
+   "elo": 1424.4036006538147,
+   "n": 1,
+   "prior": true
+  },
+  "Ethan Quinn": {
+   "elo": 1475.8803071352334,
+   "n": 0,
+   "prior": true
+  },
+  "Vit Kopriva": {
+   "elo": 1475.4091010354641,
+   "n": 0,
+   "prior": true
+  },
+  "Jaume Munar": {
+   "elo": 1415.008311483914,
+   "n": 1,
+   "prior": true
+  },
+  "Martin Landaluce": {
+   "elo": 1474.461545262015,
+   "n": 0,
+   "prior": true
+  },
+  "Alex Molcan": {
+   "elo": 1474.144155715115,
+   "n": 0,
+   "prior": true
+  },
+  "Daniel Altmaier": {
+   "elo": 1472.8668087723527,
+   "n": 0,
+   "prior": true
+  },
+  "Roman Safiullin": {
+   "elo": 1472.062060416621,
+   "n": 0,
+   "prior": true
+  },
+  "Terence Atmane": {
+   "elo": 1468.7924197077193,
+   "n": 0,
+   "prior": true
+  },
+  "James Duckworth": {
+   "elo": 1407.9683172275732,
+   "n": 1,
+   "prior": true
+  },
+  "Pablo Carreno Busta": {
+   "elo": 1466.4538481754976,
+   "n": 0,
+   "prior": true
+  },
+  "Zachary Svajda": {
+   "elo": 1464.0725327686441,
+   "n": 0,
+   "prior": true
+  },
+  "Roman Andres Burruchaga": {
+   "elo": 1462.8653521774927,
+   "n": 0,
+   "prior": true
+  },
+  "Hamad Medjedovic": {
+   "elo": 1462.6919811012506,
+   "n": 0,
+   "prior": true
+  },
+  "Titouan Droguet": {
+   "elo": 1459.3533243175175,
+   "n": 0,
+   "prior": true
+  },
+  "Kamil Majchrzak": {
+   "elo": 1458.1014019712982,
+   "n": 0,
+   "prior": true
+  },
+  "Aleksandar Kovacevic": {
+   "elo": 1452.219970383542,
+   "n": 0,
+   "prior": true
+  },
+  "Chak Lam Coleman Wong": {
+   "elo": 1452.0318283370273,
+   "n": 0,
+   "prior": true
+  },
+  "Kyrian Jacquet": {
+   "elo": 1450.5168305160348,
+   "n": 0,
+   "prior": true
+  },
+  "Nikoloz Basilashvili": {
+   "elo": 1372.6784408133478,
+   "n": 1,
+   "prior": true
+  },
+  "Jacob Fearnley": {
+   "elo": 1377.8638060035091,
+   "n": 1,
+   "prior": true
+  },
+  "Marco Trungelliti": {
+   "elo": 1447.8224408102478,
+   "n": 0,
+   "prior": true
+  },
+  "Dino Prizmic": {
+   "elo": 1446.454058521432,
+   "n": 0,
+   "prior": true
+  },
+  "Damir Dzumhur": {
+   "elo": 1446.0604378456921,
+   "n": 0,
+   "prior": true
+  },
+  "Benjamin Bonzi": {
+   "elo": 1445.2696108679343,
+   "n": 0,
+   "prior": true
+  },
+  "Bu Yunchaokete": {
+   "elo": 1443.0697553985253,
+   "n": 0,
+   "prior": true
+  },
+  "Jenson Brooksby": {
+   "elo": 1441.4462036163486,
+   "n": 0,
+   "prior": true
+  },
+  "Marcos Giron": {
+   "elo": 1441.4462036163486,
+   "n": 0,
+   "prior": true
+  },
+  "Toby Samuel": {
+   "elo": 1464.2435544342518,
+   "n": 2,
+   "prior": true
+  },
+  "Adam Walton": {
+   "elo": 1437.5071947060353,
+   "n": 0,
+   "prior": true
+  },
+  "Marin Cilic": {
+   "elo": 1436.2381423555246,
+   "n": 0,
+   "prior": true
+  },
+  "Thiago Seyboth Wild": {
+   "elo": 1435.3851877898626,
+   "n": 0,
+   "prior": true
+  },
+  "Zsombor Piros": {
+   "elo": 1434.3110815863395,
+   "n": 0,
+   "prior": true
+  },
+  "Michael Zheng": {
+   "elo": 1432.1359334943581,
+   "n": 0,
+   "prior": true
+  },
+  "Sebastian Korda": {
+   "elo": 1431.2556034926433,
+   "n": 0,
+   "prior": true
+  },
+  "Martin Damm": {
+   "elo": 1430.8131978228416,
+   "n": 0,
+   "prior": true
+  },
+  "Lloyd Harris": {
+   "elo": 1428.8035691182308,
+   "n": 0,
+   "prior": true
+  },
+  "Jesper de Jong": {
+   "elo": 1427.900353406889,
+   "n": 0,
+   "prior": true
+  },
+  "Wu Yibing": {
+   "elo": 1426.9908324737544,
+   "n": 0,
+   "prior": true
+  },
+  "Hugo Dellien": {
+   "elo": 1425.8449293564813,
+   "n": 0,
+   "prior": true
+  },
+  "Aleksandr Shevchenko": {
+   "elo": 1558.6681399363733,
+   "n": 4,
+   "prior": true
+  },
+  "Corentin Moutet": {
+   "elo": 1419.7181279468905,
+   "n": 0,
+   "prior": true
+  },
+  "Hugo Gaston": {
+   "elo": 1417.2827608802368,
+   "n": 0,
+   "prior": true
+  },
+  "Jan Choinski": {
+   "elo": 1416.543184563764,
+   "n": 0,
+   "prior": true
+  },
+  "Henrique Rocha": {
+   "elo": 1415.0513169898572,
+   "n": 0,
+   "prior": true
+  },
+  "Dalibor Svrcina": {
+   "elo": 1414.5502073545374,
+   "n": 0,
+   "prior": true
+  },
+  "Gustavo Heide": {
+   "elo": 1414.2989279235699,
+   "n": 0,
+   "prior": true
+  },
+  "Nicolas Mejia": {
+   "elo": 1413.5421687123574,
+   "n": 0,
+   "prior": true
+  },
+  "Lorenzo Sonego": {
+   "elo": 1447.52350990877,
+   "n": 2,
+   "prior": true
+  },
+  "Dane Sweeny": {
+   "elo": 1410.4703955167781,
+   "n": 0,
+   "prior": true
+  },
+  "Christopher O'Connell": {
+   "elo": 1409.430163687017,
+   "n": 0,
+   "prior": true
+  },
+  "Jurij Rodionov": {
+   "elo": 1408.6445029470592,
+   "n": 0,
+   "prior": true
+  },
+  "Valentin Royer": {
+   "elo": 1407.854075783169,
+   "n": 0,
+   "prior": true
+  },
+  "Sebastian Ofner": {
+   "elo": 1407.3244476368905,
+   "n": 0,
+   "prior": true
+  },
+  "Emilio Nava": {
+   "elo": 1405.4536084933238,
+   "n": 0,
+   "prior": true
+  },
+  "Rei Sakamoto": {
+   "elo": 1403.555513712034,
+   "n": 0,
+   "prior": true
+  },
+  "Sho Shimabukuro": {
+   "elo": 1399.3925926668376,
+   "n": 0,
+   "prior": true
+  },
+  "Pedro Martinez": {
+   "elo": 1399.3925926668376,
+   "n": 0,
+   "prior": true
+  },
+  "Alexei Popyrin": {
+   "elo": 1395.3834041994432,
+   "n": 0,
+   "prior": true
+  },
+  "Nishesh Basavareddy": {
+   "elo": 1394.8004576136425,
+   "n": 0,
+   "prior": true
+  },
+  "Otto Virtanen": {
+   "elo": 1394.5080032942794,
+   "n": 0,
+   "prior": true
+  },
+  "Shintaro Mochizuki": {
+   "elo": 1394.214891034386,
+   "n": 0,
+   "prior": true
+  },
+  "Clement Chidekh": {
+   "elo": 1394.214891034386,
+   "n": 0,
+   "prior": true
+  },
+  "Stefanos Sakellaridis": {
+   "elo": 1390.3431810482195,
+   "n": 0,
+   "prior": true
+  },
+  "Max Alcala Gurri": {
+   "elo": 1390.040536673876,
+   "n": 0,
+   "prior": true
+  },
+  "Moise Kouame": {
+   "elo": 1388.5166790150934,
+   "n": 0,
+   "prior": true
+  },
+  "Laslo Djere": {
+   "elo": 1388.5166790150934,
+   "n": 0,
+   "prior": true
+  },
+  "Borna Gojo": {
+   "elo": 1482.9692100138675,
+   "n": 3,
+   "prior": true
+  },
+  "Grigor Dimitrov": {
+   "elo": 1387.593735288502,
+   "n": 0,
+   "prior": true
+  },
+  "Matej Dodig": {
+   "elo": 1387.593735288502,
+   "n": 0,
+   "prior": true
+  },
+  "Aleksandar Vukic": {
+   "elo": 1386.3528845325106,
+   "n": 0,
+   "prior": true
+  },
+  "Francisco Comesana": {
+   "elo": 1385.4144290136278,
+   "n": 0,
+   "prior": true
+  },
+  "Federico Cina": {
+   "elo": 1385.4144290136278,
+   "n": 0,
+   "prior": true
+  },
+  "Giovanni Mpetshi Perricard": {
+   "elo": 1384.1525465628208,
+   "n": 0,
+   "prior": true
+  },
+  "Andrea Pellegrino": {
+   "elo": 1381.9144095331815,
+   "n": 0,
+   "prior": true
+  },
+  "Pablo Llamas Ruiz": {
+   "elo": 1381.591513842333,
+   "n": 0,
+   "prior": true
+  },
+  "Jerome Kym": {
+   "elo": 1381.591513842333,
+   "n": 0,
+   "prior": true
+  },
+  "Tristan Schoolkate": {
+   "elo": 1380.9433117860547,
+   "n": 0,
+   "prior": true
+  },
+  "Marton Fucsovics": {
+   "elo": 1380.6179973983888,
+   "n": 0,
+   "prior": true
+  },
+  "Vilius Gaubas": {
+   "elo": 1379.3085557776537,
+   "n": 0,
+   "prior": true
+  },
+  "Ilia Simakin": {
+   "elo": 1378.317765112628,
+   "n": 0,
+   "prior": true
+  },
+  "Elmer Moller": {
+   "elo": 1375.9761914015264,
+   "n": 0,
+   "prior": true
+  },
+  "Darwin Blanch": {
+   "elo": 1375.9761914015264,
+   "n": 0,
+   "prior": true
+  },
+  "Michael Mmoh": {
+   "elo": 1375.9761914015264,
+   "n": 0,
+   "prior": true
+  },
+  "Elena Rybakina": {
+   "elo": 1772.529419689802,
+   "n": 0,
+   "prior": true
+  },
+  "Aryna Sabalenka": {
+   "elo": 1677.938399448617,
+   "n": 3,
+   "prior": true
+  },
+  "Mirra Andreeva": {
+   "elo": 1888.2002759545717,
+   "n": 3,
+   "prior": true
+  },
+  "Coco Gauff": {
+   "elo": 1758.0509009493032,
+   "n": 3,
+   "prior": true
+  },
+  "Jessica Pegula": {
+   "elo": 1789.720013718552,
+   "n": 3,
+   "prior": true
+  },
+  "Elina Svitolina": {
+   "elo": 1773.7490785356858,
+   "n": 3,
+   "prior": true
+  },
+  "Karolina Muchova": {
+   "elo": 1583.6328729122183,
+   "n": 2,
+   "prior": true
+  },
+  "Linda Noskova": {
+   "elo": 1747.7962827300466,
+   "n": 3,
+   "prior": true
+  },
+  "Iga Swiatek": {
+   "elo": 1686.6020019020414,
+   "n": 0,
+   "prior": true
+  },
+  "Marta Kostyuk": {
+   "elo": 1529.7441095308973,
+   "n": 3,
+   "prior": true
+  },
+  "Diana Shnaider": {
+   "elo": 1622.6972050691122,
+   "n": 1,
+   "prior": true
+  },
+  "Maja Chwalinska": {
+   "elo": 1643.829401159321,
+   "n": 0,
+   "prior": true
+  },
+  "Iva Jovic": {
+   "elo": 1640.5485073521209,
+   "n": 0,
+   "prior": true
+  },
+  "Elise Mertens": {
+   "elo": 1621.4501149859814,
+   "n": 0,
+   "prior": true
+  },
+  "Alexandra Eala": {
+   "elo": 1613.628352594912,
+   "n": 0,
+   "prior": true
+  },
+  "Sorana Cirstea": {
+   "elo": 1613.3011318002968,
+   "n": 0,
+   "prior": true
+  },
+  "Naomi Osaka": {
+   "elo": 1609.3652986061916,
+   "n": 0,
+   "prior": true
+  },
+  "Leylah Fernandez": {
+   "elo": 1602.7860127660044,
+   "n": 0,
+   "prior": true
+  },
+  "Madison Keys": {
+   "elo": 1601.2377783871968,
+   "n": 0,
+   "prior": true
+  },
+  "Belinda Bencic": {
+   "elo": 1600.8177833599048,
+   "n": 0,
+   "prior": true
+  },
+  "Victoria Mboko": {
+   "elo": 1599.3066513125486,
+   "n": 0,
+   "prior": true
+  },
+  "Zheng Qinwen": {
+   "elo": 1591.4117694638296,
+   "n": 0,
+   "prior": true
+  },
+  "Amanda Anisimova": {
+   "elo": 1587.876089880002,
+   "n": 0,
+   "prior": true
+  },
+  "Marie Bouzkova": {
+   "elo": 1587.6103307984208,
+   "n": 0,
+   "prior": true
+  },
+  "Jelena Ostapenko": {
+   "elo": 1584.7186514227576,
+   "n": 0,
+   "prior": true
+  },
+  "Anna Kalinskaya": {
+   "elo": 1584.5144910081888,
+   "n": 0,
+   "prior": true
+  },
+  "Emma Navarro": {
+   "elo": 1577.949809719045,
+   "n": 0,
+   "prior": true
+  },
+  "Anastasia Potapova": {
+   "elo": 1577.591184817223,
+   "n": 0,
+   "prior": true
+  },
+  "Maria Sakkari": {
+   "elo": 1575.0527844251776,
+   "n": 0,
+   "prior": true
+  },
+  "Nikola Bartunkova": {
+   "elo": 1569.97500286233,
+   "n": 0,
+   "prior": true
+  },
+  "Ann Li": {
+   "elo": 1567.6703140318414,
+   "n": 0,
+   "prior": true
+  },
+  "Ekaterina Alexandrova": {
+   "elo": 1564.532574315928,
+   "n": 0,
+   "prior": true
+  },
+  "Sara Bejlek": {
+   "elo": 1562.3710591158156,
+   "n": 0,
+   "prior": true
+  },
+  "Diane Parry": {
+   "elo": 1554.6387642158995,
+   "n": 0,
+   "prior": true
+  },
+  "Jasmine Paolini": {
+   "elo": 1553.8655373495562,
+   "n": 0,
+   "prior": true
+  },
+  "Talia Gibson": {
+   "elo": 1538.325754749892,
+   "n": 0,
+   "prior": true
+  },
+  "Peyton Stearns": {
+   "elo": 1535.776766783381,
+   "n": 0,
+   "prior": true
+  },
+  "Wang Xinyu": {
+   "elo": 1532.974758907138,
+   "n": 0,
+   "prior": true
+  },
+  "Donna Vekic": {
+   "elo": 1532.264738923406,
+   "n": 0,
+   "prior": true
+  },
+  "Liudmila Samsonova": {
+   "elo": 1527.394547909167,
+   "n": 0,
+   "prior": true
+  },
+  "Ashlyn Krueger": {
+   "elo": 1527.2889229787195,
+   "n": 0,
+   "prior": true
+  },
+  "Daria Snigur": {
+   "elo": 1526.2279371108857,
+   "n": 0,
+   "prior": true
+  },
+  "Magda Linette": {
+   "elo": 1521.122196522036,
+   "n": 0,
+   "prior": true
+  },
+  "Cristina Bucsa": {
+   "elo": 1521.122196522036,
+   "n": 0,
+   "prior": true
+  },
+  "Kamilla Rakhimova": {
+   "elo": 1519.785894094161,
+   "n": 0,
+   "prior": true
+  },
+  "Hailey Baptiste": {
+   "elo": 1518.5487921884096,
+   "n": 0,
+   "prior": true
+  },
+  "Kimberly Birrell": {
+   "elo": 1517.7553852894114,
+   "n": 0,
+   "prior": true
+  },
+  "Katerina Siniakova": {
+   "elo": 1517.4138691185844,
+   "n": 0,
+   "prior": true
+  },
+  "Barbora Krejcikova": {
+   "elo": 1516.2689729590193,
+   "n": 0,
+   "prior": true
+  },
+  "Katie Boulter": {
+   "elo": 1515.3457567342143,
+   "n": 0,
+   "prior": true
+  },
+  "Magdalena Frech": {
+   "elo": 1513.5968936359973,
+   "n": 0,
+   "prior": true
+  },
+  "Karolina Pliskova": {
+   "elo": 1513.0086834063388,
+   "n": 0,
+   "prior": true
+  },
+  "Sonay Kartal": {
+   "elo": 1512.0619882724134,
+   "n": 0,
+   "prior": true
+  },
+  "Lilli Tagger": {
+   "elo": 1511.3474251765026,
+   "n": 0,
+   "prior": true
+  },
+  "Yuliia Starodubtseva": {
+   "elo": 1511.227949382187,
+   "n": 0,
+   "prior": true
+  },
+  "Anhelina Kalinina": {
+   "elo": 1510.8688632258884,
+   "n": 0,
+   "prior": true
+  },
+  "Paula Badosa": {
+   "elo": 1509.5436813991112,
+   "n": 0,
+   "prior": true
+  },
+  "Clara Tauson": {
+   "elo": 1509.301284409061,
+   "n": 0,
+   "prior": true
+  },
+  "Alycia Parks": {
+   "elo": 1508.0824883877087,
+   "n": 0,
+   "prior": true
+  },
+  "Janice Tjen": {
+   "elo": 1504.2300964558863,
+   "n": 0,
+   "prior": true
+  },
+  "Elena-Gabriela Ruse": {
+   "elo": 1504.2300964558863,
+   "n": 0,
+   "prior": true
+  },
+  "Tamara Korpatsch": {
+   "elo": 1504.1039091873577,
+   "n": 0,
+   "prior": true
+  },
+  "Lanlana Tararudee": {
+   "elo": 1501.554153751134,
+   "n": 0,
+   "prior": true
+  },
+  "Zeynep Sonmez": {
+   "elo": 1501.4253466773002,
+   "n": 0,
+   "prior": true
+  },
+  "Mayar Sherif": {
+   "elo": 1500.7793942159726,
+   "n": 0,
+   "prior": true
+  },
+  "Yulia Putintseva": {
+   "elo": 1500.0,
+   "n": 0,
+   "prior": true
+  },
+  "Catherine McNally": {
+   "elo": 1499.8696464677946,
+   "n": 0,
+   "prior": true
+  },
+  "Tatjana Maria": {
+   "elo": 1430.475218137635,
+   "n": 1,
+   "prior": true
+  },
+  "Claire Liu": {
+   "elo": 1496.2998794778823,
+   "n": 0,
+   "prior": true
+  },
+  "Oleksandra Oliynykova": {
+   "elo": 1494.273581333053,
+   "n": 0,
+   "prior": true
+  },
+  "Camila Osorio": {
+   "elo": 1493.727870191498,
+   "n": 0,
+   "prior": true
+  },
+  "Maria Timofeeva": {
+   "elo": 1493.5910845153423,
+   "n": 0,
+   "prior": true
+  },
+  "Kaitlin Quevedo": {
+   "elo": 1491.5218772663334,
+   "n": 0,
+   "prior": true
+  },
+  "Elisabetta Cocciaretto": {
+   "elo": 1490.6849042944027,
+   "n": 0,
+   "prior": true
+  },
+  "Daria Kasatkina": {
+   "elo": 1490.2643928656587,
+   "n": 0,
+   "prior": true
+  },
+  "Anna Bondar": {
+   "elo": 1488.1412332602897,
+   "n": 0,
+   "prior": true
+  },
+  "Antonia Ruzic": {
+   "elo": 1485.9829010001913,
+   "n": 0,
+   "prior": true
+  },
+  "Alina Korneeva": {
+   "elo": 1485.5469105947736,
+   "n": 0,
+   "prior": true
+  },
+  "Mananchaya Sawangkaew": {
+   "elo": 1484.2301165661152,
+   "n": 0,
+   "prior": true
+  },
+  "Katie Volynets": {
+   "elo": 1482.453429790321,
+   "n": 0,
+   "prior": true
+  },
+  "Jaqueline Cristian": {
+   "elo": 1481.7059329346,
+   "n": 0,
+   "prior": true
+  },
+  "Wang Xiyu": {
+   "elo": 1481.5559175529477,
+   "n": 0,
+   "prior": true
+  },
+  "Alina Charaeva": {
+   "elo": 1480.1979491493728,
+   "n": 0,
+   "prior": true
+  },
+  "Harriet Dart": {
+   "elo": 1479.4373612067016,
+   "n": 0,
+   "prior": true
+  },
+  "Tereza Valentova": {
+   "elo": 1479.284709350257,
+   "n": 0,
+   "prior": true
+  },
+  "Polina Kudermetova": {
+   "elo": 1479.13187843001,
+   "n": 0,
+   "prior": true
+  },
+  "Panna Udvardy": {
+   "elo": 1478.518755677014,
+   "n": 0,
+   "prior": true
+  },
+  "Petra Marcinko": {
+   "elo": 1478.0570126849077,
+   "n": 0,
+   "prior": true
+  },
+  "Leolia Jeanjean": {
+   "elo": 1477.4387987393736,
+   "n": 0,
+   "prior": true
+  },
+  "Aliaksandra Sasnovich": {
+   "elo": 1477.1285882486102,
+   "n": 0,
+   "prior": true
+  },
+  "Taylah Preston": {
+   "elo": 1476.661883231705,
+   "n": 0,
+   "prior": true
+  },
+  "Maya Joint": {
+   "elo": 1476.0369978872172,
+   "n": 0,
+   "prior": true
+  },
+  "Taylor Townsend": {
+   "elo": 1475.8803071352334,
+   "n": 0,
+   "prior": true
+  },
+  "Viktorija Golubic": {
+   "elo": 1475.8803071352334,
+   "n": 0,
+   "prior": true
+  },
+  "Sinja Kraus": {
+   "elo": 1473.1873214667603,
+   "n": 0,
+   "prior": true
+  },
+  "Darja Vidmanova": {
+   "elo": 1472.8668087723527,
+   "n": 0,
+   "prior": true
+  },
+  "Zhang Shuai": {
+   "elo": 1471.2523104852492,
+   "n": 0,
+   "prior": true
+  },
+  "Fiona Ferro": {
+   "elo": 1470.1101385969412,
+   "n": 0,
+   "prior": true
+  },
+  "Francesca Jones": {
+   "elo": 1467.2938790969067,
+   "n": 0,
+   "prior": true
+  },
+  "Bianca Andreescu": {
+   "elo": 1527.1260883211357,
+   "n": 1,
+   "prior": true
+  },
+  "Anna Blinkova": {
+   "elo": 1466.9585163774566,
+   "n": 0,
+   "prior": true
+  },
+  "Anastasia Zakharova": {
+   "elo": 1466.285190100721,
+   "n": 0,
+   "prior": true
+  },
+  "Dayana Yastremska": {
+   "elo": 1465.9472175517446,
+   "n": 0,
+   "prior": true
+  },
+  "Jessica Bouzas Maneiro": {
+   "elo": 1465.7779019404293,
+   "n": 0,
+   "prior": true
+  },
+  "Kristina Liutova": {
+   "elo": 1459.5311923923384,
+   "n": 0,
+   "prior": true
+  },
+  "Solana Sierra": {
+   "elo": 1458.9968580361367,
+   "n": 0,
+   "prior": true
+  },
+  "Emma Raducanu": {
+   "elo": 1455.19387055492,
+   "n": 0,
+   "prior": true
+  },
+  "Lisa Pigato": {
+   "elo": 1453.9011336389415,
+   "n": 0,
+   "prior": true
+  },
+  "McCartney Kessler": {
+   "elo": 1453.3431527237044,
+   "n": 0,
+   "prior": true
+  },
+  "Lucrezia Stefanini": {
+   "elo": 1452.7827718831686,
+   "n": 0,
+   "prior": true
+  },
+  "Leyre Romero Gormaz": {
+   "elo": 1512.9521293339076,
+   "n": 1,
+   "prior": true
+  },
+  "Noma Noha Akugue": {
+   "elo": 1452.4078411364565,
+   "n": 0,
+   "prior": true
+  },
+  "Hanne Vandewinkel": {
+   "elo": 1451.6547272211765,
+   "n": 0,
+   "prior": true
+  },
+  "Renata Zarazua": {
+   "elo": 1450.7071714477277,
+   "n": 0,
+   "prior": true
+  },
+  "Julia Grabher": {
+   "elo": 1509.4695105667818,
+   "n": 1,
+   "prior": true
+  },
+  "Mary Stoiana": {
+   "elo": 1448.9840087824907,
+   "n": 0,
+   "prior": true
+  },
+  "Sloane Stephens": {
+   "elo": 1448.7911318493075,
+   "n": 0,
+   "prior": true
+  },
+  "Katarzyna Kawa": {
+   "elo": 1448.2107819161477,
+   "n": 0,
+   "prior": true
+  },
+  "Laura Samson": {
+   "elo": 1448.2107819161477,
+   "n": 0,
+   "prior": true
+  },
+  "Moyuka Uchijima": {
+   "elo": 1445.8631806625606,
+   "n": 0,
+   "prior": true
+  },
+  "Veronika Podrez": {
+   "elo": 1445.665624378203,
+   "n": 0,
+   "prior": true
+  },
+  "Oksana Selekhmeteva": {
+   "elo": 1443.472501761178,
+   "n": 0,
+   "prior": true
+  },
+  "Tatiana Prozorova": {
+   "elo": 1443.472501761178,
+   "n": 0,
+   "prior": true
+  },
+  "Mia Pohankova": {
+   "elo": 1442.8679143905804,
+   "n": 0,
+   "prior": true
+  },
+  "Elvina Kalieva": {
+   "elo": 1441.4462036163486,
+   "n": 0,
+   "prior": true
+  },
+  "Kayla Day": {
+   "elo": 1440.8321175875926,
+   "n": 0,
+   "prior": true
+  },
+  "Alexandra Shubladze": {
+   "elo": 1439.5951936335807,
+   "n": 0,
+   "prior": true
+  },
+  "Jeline Vandromme": {
+   "elo": 1438.1371154072456,
+   "n": 0,
+   "prior": true
+  },
+  "Marina Bassols Ribera": {
+   "elo": 1377.085766529111,
+   "n": 1,
+   "prior": true
+  },
+  "Himeno Sakatsume": {
+   "elo": 1433.0103551965233,
+   "n": 0,
+   "prior": true
+  },
+  "Dominika Salkova": {
+   "elo": 1432.7922993388106,
+   "n": 0,
+   "prior": true
+  },
+  "Elsa Jacquemot": {
+   "elo": 1431.4762442643766,
+   "n": 0,
+   "prior": true
+  },
+  "Robin Montgomery": {
+   "elo": 1429.92385413372,
+   "n": 0,
+   "prior": true
+  },
+  "Emerson Jones": {
+   "elo": 1429.2528397170993,
+   "n": 0,
+   "prior": true
+  },
+  "Simona Waltert": {
+   "elo": 1424.6888583768484,
+   "n": 0,
+   "prior": true
+  },
+  "Lucia Bronzetti": {
+   "elo": 1364.0997201449868,
+   "n": 1,
+   "prior": true
+  },
+  "Julia Riera": {
+   "elo": 1356.4959371884977,
+   "n": 1,
+   "prior": true
+  },
+  "Maddison Inglis": {
+   "elo": 1422.8175393914096,
+   "n": 0,
+   "prior": true
+  },
+  "Elizara Yaneva": {
+   "elo": 1418.5061346063685,
+   "n": 0,
+   "prior": true
+  },
+  "Shi Han": {
+   "elo": 1417.5283563244407,
+   "n": 0,
+   "prior": true
+  },
+  "Martyna Kubka": {
+   "elo": 1416.7901767601436,
+   "n": 0,
+   "prior": true
+  },
+  "Tamara Zidansek": {
+   "elo": 1357.208986393926,
+   "n": 1,
+   "prior": true
+  },
+  "Andrea Lazaro Garcia": {
+   "elo": 1350.1015635349677,
+   "n": 1,
+   "prior": true
+  },
+  "Teodora Kostovic": {
+   "elo": 1415.3011509006787,
+   "n": 0,
+   "prior": true
+  },
+  "Guiomar Maristany Zuleta De Reales": {
+   "elo": 1480.4964348413569,
+   "n": 1,
+   "prior": true
+  },
+  "Alice Tubello": {
+   "elo": 1545.9426878582308,
+   "n": 2,
+   "prior": true
+  },
+  "Ajla Tomljanovic": {
+   "elo": 1413.7949104881634,
+   "n": 0,
+   "prior": true
+  },
+  "Katie Swan": {
+   "elo": 1412.7809882927493,
+   "n": 0,
+   "prior": true
+  },
+  "Clara Burel": {
+   "elo": 1412.7809882927493,
+   "n": 0,
+   "prior": true
+  },
+  "Jil Teichmann": {
+   "elo": 1411.5023878000009,
+   "n": 0,
+   "prior": true
+  },
+  "Nikolas Sanchez Izquierdo": {
+   "elo": 1382.878322767566,
+   "n": 0,
+   "prior": true
+  },
+  "Carol Young Suh Lee": {
+   "elo": 1419.4766295560216,
+   "n": 0,
+   "prior": true
+  },
+  "Rebecca Sramkova": {
+   "elo": 1411.5023878000009,
+   "n": 0,
+   "prior": true
+  }
+ },
+ "seen": [
+  "186756",
+  "186811",
+  "186522",
+  "186761",
+  "186789",
+  "186542",
+  "187510",
+  "186770",
+  "186808",
+  "186758",
+  "186809",
+  "186799",
+  "186549",
+  "186763",
+  "186774",
+  "187504",
+  "186810",
+  "187454",
+  "186541",
+  "186760",
+  "186750",
+  "186787",
+  "186547",
+  "186754",
+  "187382",
+  "186788",
+  "186800",
+  "186769",
+  "187513",
+  "187371",
+  "186793",
+  "186526",
+  "186762",
+  "187455",
+  "187446",
+  "186746",
+  "187452",
+  "186753",
+  "186805",
+  "186786",
+  "186768",
+  "186806",
+  "187385",
+  "186538",
+  "187453",
+  "187378",
+  "186550",
+  "187456",
+  "186796",
+  "186748",
+  "186783",
+  "186544",
+  "187536",
+  "186540",
+  "186749",
+  "186766",
+  "186792",
+  "186752",
+  "186528",
+  "187508",
+  "187451",
+  "187507",
+  "187373",
+  "186534",
+  "187528",
+  "186790",
+  "187535",
+  "186529",
+  "186551",
+  "187458",
+  "186755",
+  "186527",
+  "186782",
+  "186537",
+  "186795",
+  "187381",
+  "186764",
+  "186773",
+  "187450",
+  "187376",
+  "187384",
+  "186807",
+  "186745",
+  "186543",
+  "187449",
+  "186757",
+  "187511",
+  "186530",
+  "186759",
+  "186525",
+  "187457",
+  "187514",
+  "186801",
+  "187374",
+  "186765",
+  "187461",
+  "186771",
+  "186803",
+  "187379",
+  "186798",
+  "186546",
+  "186804",
+  "187509",
+  "186751",
+  "187533",
+  "186548",
+  "187527",
+  "186747",
+  "187503",
+  "186533",
+  "186797",
+  "186784",
+  "186794",
+  "187505",
+  "186536",
+  "187460",
+  "186535",
+  "187448",
+  "186539",
+  "187506",
+  "187459",
+  "187375",
+  "187534",
+  "186791",
+  "186802",
+  "187372",
+  "187512",
+  "186767",
+  "186744",
+  "186785",
+  "186545",
+  "187447"
+ ]
+}

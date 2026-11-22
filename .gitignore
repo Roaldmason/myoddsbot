@@ -1,0 +1,11 @@
+.env
+*.log
+__pycache__/
+*.pyc
+models/*.pkl
+subscribers.json
+data/*.tmp
+data/budget.json
+data/odds_cache.json
+data/meta.json
+data/picks.json
