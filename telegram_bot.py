@@ -251,6 +251,14 @@ async def cmd_offline(update: Update, ctx):
         f"Local football history: {status['football_history_rows']} rows",
         f"OpenFootball cache files: {status['openfootball_cache_files']}",
     ]
+    if status["enabled"] and status["cached_matches"]:
+        cached = engine.upcoming_matches()
+        if cached:
+            lines.append("\nCached predictions (stored selections; may be stale):")
+            lines.extend(fmt_match_brief(m) for m in cached[:5])
+            if len(cached) > 5:
+                lines.append(f"Showing 5 of {len(cached)} cached matches. Use /football for football picks.")
+            lines.append(DISCLAIMER)
     if status["enabled"]:
         lines.append("Use football/odds commands to inspect the local cache. No data means no data-backed picks.")
     else:
