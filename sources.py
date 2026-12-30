@@ -83,13 +83,13 @@ def _of_frame(rows: list[dict], columns: list[str], info: dict) -> pd.DataFrame:
     return df
 
 
-def of_results(comp: dict, season: int):
-    rows, info = of.results(comp, season)
+def of_results(comp: dict, season: int, offline: bool | None = None):
+    rows, info = of.results(comp, season, offline=offline)
     return _of_frame(rows, RESULT_COLS, info), info.get("error", "")
 
 
-def of_fixtures(comp: dict, days_ahead: int):
-    rows, info = of.fixtures(comp, days_ahead)
+def of_fixtures(comp: dict, days_ahead: int, offline: bool | None = None):
+    rows, info = of.fixtures(comp, days_ahead, offline=offline)
     return _of_frame(rows, FIX_COLS, info), info.get("error", "")
 
 

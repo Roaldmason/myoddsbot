@@ -92,14 +92,16 @@ assert os.path.exists("data/openfootball/2026-27/en.1.json")
 assert read_json("openfootball_meta.json", {})["PL:2026-27"]["matches"] == len(payload["matches"])
 
 # Offline mode must use the cache without calling HTTP, even with force=True.
-os.environ["OFFLINE_MODE"] = "1"
-
-
+# The explicit flag also protects direct prediction calls when the environment
+# variable has not been set in the current process.
 def forbidden_get(*args, **kwargs):
     raise AssertionError("HTTP called while offline")
 
 
 of.http_get = forbidden_get
+cached_rows, info = of.load(comp, season, force=True, offline=True)
+assert cached_rows and info["from_cache"] and info["cache"] == "offline"
+os.environ["OFFLINE_MODE"] = "1"
 cached_rows, info = of.load(comp, season, force=True)
 assert cached_rows and info["from_cache"] and info["cache"] == "offline"
 assert "may be stale" in info["warning"]

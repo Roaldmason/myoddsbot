@@ -108,16 +108,24 @@ def _print_cached_matches(matches, limit=10):
 
 
 def cmd_offline():
-    """Enable local-only mode and show the predictions already stored on disk."""
+    """Generate local model output when possible and show local-only predictions."""
     os.environ["OFFLINE_MODE"] = "1"
     import engine
+    generation = engine.ensure_offline_predictions()
     status = engine.offline_status()
+    if generation:
+        for note in generation.get("notes", [])[:6]:
+            print(" -", note)
     print("📴 Offline mode enabled for this process")
     print("Provider network requests: blocked")
     print(f"Cached predictions: {status['cached_matches']}" +
           (f" (age {status['cache_age_hours']:.1f}h; may be stale)" if status["cache_age_hours"] is not None else ""))
     print(f"Local football history: {status['football_history_rows']} rows")
     print(f"OpenFootball cache files: {status['openfootball_cache_files']}")
+    if status.get("statistics_source"):
+        print(f"Prediction statistics: {status['statistics_source']}")
+    if status.get("offline_fallback"):
+        print("Cached picks are shown only as a stale fallback; no new football model output was generated without usable local OpenFootball results.")
     if status["cached_matches"]:
         cached = engine.upcoming_matches()
         print(f"\nCached prediction briefs (showing up to 10 of {len(cached)}):")
@@ -131,14 +139,22 @@ def cmd_offline():
 
 
 def cmd_football():
-    """Show football picks from the local cache; never refresh providers."""
+    """Show football picks from local files, fitting OpenFootball statistics when possible."""
     import engine
+    generation = engine.ensure_offline_predictions() if offline_enabled() else None
     args = [a for a in sys.argv[2:] if not a.startswith("--")]
     league = args[0].upper() if args else None
     matches = engine.upcoming_matches("football", league)
+    status = engine.offline_status() if offline_enabled() else {}
+    if matches and status.get("offline_fallback"):
+        print("Showing stale cached picks only; no new offline football model output was generated.")
     if not matches:
         if offline_enabled():
-            print("No cached football predictions. Run an online refresh once, then use --offline.")
+            print("No data-backed offline football predictions are available.")
+            print("An online refresh is needed once to populate the OpenFootball cache; otherwise check that the local cache has usable results and timed fixtures.")
+            if generation:
+                for note in generation.get("notes", [])[:6]:
+                    print(" -", note)
         else:
             print("No upcoming football predictions. Run: python main.py refresh")
         return
@@ -196,13 +212,23 @@ def cmd_odds():
     import engine
     from formatting import fmt_tickets
     from ranges import build_tickets
+    generation = engine.ensure_offline_predictions() if offline_enabled() else None
     target = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 10
     if target not in ODDS_RANGES:
         print(f"Choose one of {ODDS_RANGES}")
         return
     if engine.load_picks() is None:
-        print("No predictions yet. Run: python main.py refresh")
+        if offline_enabled():
+            print("No data-backed predictions are available offline. Populate the local OpenFootball cache with an online refresh or check the local data files.")
+        else:
+            print("No predictions yet. Run: python main.py refresh")
         return
+    if offline_enabled():
+        if generation and not generation.get("generated"):
+            for note in generation.get("notes", [])[:6]:
+                print(" -", note)
+        elif engine.offline_status().get("offline_fallback"):
+            print("Using stale cached picks only; no new offline football model output was generated.")
     print(fmt_tickets(build_tickets(target), target))
 
 

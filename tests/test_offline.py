@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp()
 shutil.copytree(HERE, os.path.join(TMP, "p"), ignore=shutil.ignore_patterns("__pycache__", "tests"))
 os.chdir(os.path.join(TMP, "p")); sys.path.insert(0, os.getcwd())
-for f in ("football_history.csv", "picks.json", "meta.json", "budget.json", "openfootball_meta.json"):
+for f in ("football_history.csv", "picks.json", "offline_picks.json", "meta.json", "budget.json", "openfootball_meta.json"):
     p = os.path.join("data", f)
     if os.path.exists(p): os.remove(p)
 shutil.rmtree("data/openfootball", ignore_errors=True)
@@ -20,7 +20,8 @@ for k, v in dict(TELEGRAM_BOT_TOKEN="123:fake", FOOTBALL_DATA_KEY="k", APISPORTS
 import numpy as np, pandas as pd
 import openfootball as of
 import sources, engine, ranges, formatting
-from store import Resp, now_utc
+src = sources
+from store import Resp, now_utc, read_json
 
 NOW = now_utc()
 iso = lambda d: (NOW + timedelta(days=d)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -238,5 +239,95 @@ async def check_offline_telegram_preview():
 
 
 asyncio.run(check_offline_telegram_preview())
+
+# Prove that the current OpenFootball result is part of the training data,
+# not merely a fixture used to produce a cached display.
+of_home, of_away = teams[-1], teams[-2]
+of_date = (NOW - timedelta(days=1)).strftime("%Y-%m-%d")
+online_history = pd.read_csv("data/football_history.csv")
+assert ((online_history["league_key"] == "PL") &
+        (online_history["home_team"] == of_home) &
+        (online_history["away_team"] == of_away) &
+        (online_history["date"].astype(str) == of_date)).any(), "online OpenFootball result missing from training history"
+local_training = engine.update_football_results([], None, offline=True)
+assert ((local_training["league_key"] == "PL") &
+        (local_training["home_team"] == of_home) &
+        (local_training["away_team"] == of_away) &
+        (local_training["date"].astype(str) == of_date)).any(), "local OpenFootball result missing from offline training history"
+
+# Offline refresh must refit football from the local OpenFootball cache, not
+# replay the online picks or alter the online cache.
+previous_offline = os.environ.get("OFFLINE_MODE")
+os.environ["OFFLINE_MODE"] = "1"
+try:
+    online_before = read_json("picks.json", {})
+    history_before = open("data/football_history.csv", "rb").read() if os.path.exists("data/football_history.csv") else None
+    meta_before = read_json("meta.json", None)
+    of_meta_before = read_json("openfootball_meta.json", None)
+    calls_before = len(calls)
+    offline_result = engine.refresh()
+    assert offline_result.get("generated") is True, offline_result
+    assert len(calls) == calls_before, "offline refresh made an HTTP request"
+    offline_data = read_json("offline_picks.json", {})
+    assert offline_data.get("offline_generated") is True
+    assert offline_data.get("statistics_source") == "OpenFootball local cache"
+    offline_football = [m for m in offline_data["matches"] if m.get("sport") == "football"]
+    assert offline_football, offline_data
+    assert all(m.get("info", {}).get("statistics_source") == "openfootball_local" for m in offline_football)
+    assert all(m.get("source") == "model" for m in offline_football)
+    assert read_json("picks.json", {}) == online_before, "offline refresh changed online picks"
+    history_after = open("data/football_history.csv", "rb").read() if os.path.exists("data/football_history.csv") else None
+    assert history_after == history_before, "offline refresh changed football history"
+    assert read_json("meta.json", None) == meta_before, "offline refresh changed model metadata"
+    assert read_json("openfootball_meta.json", None) == of_meta_before, "offline refresh changed OpenFootball metadata"
+finally:
+    if previous_offline is None:
+        os.environ.pop("OFFLINE_MODE", None)
+    else:
+        os.environ["OFFLINE_MODE"] = previous_offline
+print("Offline OpenFootball model regeneration OK")
+
+# A missing prior season must not cause ESPN to override a good current
+# OpenFootball season. Isolate the refresh loop with local provider doubles.
+original_competitions = engine.COMPETITIONS
+original_of_results = src.of_results
+original_espn_results = src.espn_results_for
+original_meta = engine._meta
+try:
+    comp = next(c for c in original_competitions if c["key"] == "PL")
+    engine.COMPETITIONS = [comp]
+    engine._meta = lambda: {}
+    current_date = (NOW - timedelta(days=1)).strftime("%Y-%m-%d")
+    current_row = {
+        "fixture_id": "of-current-test", "date": current_date,
+        "home_team": "Current OF Home", "away_team": "Current OF Away",
+        "home_goals": 2, "away_goals": 1, "league": comp["name"], "league_key": "PL",
+    }
+
+    def fake_of_results(comp, season, offline=None):
+        if season != engine.SEASON:
+            empty = pd.DataFrame(columns=src.RESULT_COLS)
+            empty.attrs["openfootball"] = {"error": "missing prior season"}
+            return empty, "missing prior season"
+        frame = pd.DataFrame([current_row], columns=src.RESULT_COLS)
+        frame.attrs["openfootball"] = {"latest_result_date": current_date, "warning": ""}
+        return frame, ""
+
+    def unexpected_espn(*args, **kwargs):
+        raise AssertionError("ESPN fallback replaced a good current OpenFootball season")
+
+    src.of_results = fake_of_results
+    src.espn_results_for = unexpected_espn
+    trained = engine.update_football_results([], None, offline=False)
+    assert ((trained["home_team"] == "Current OF Home") &
+            (trained["away_team"] == "Current OF Away") &
+            (trained["home_goals"] == 2)).any(), "current OpenFootball training row was not retained"
+finally:
+    engine.COMPETITIONS = original_competitions
+    engine._meta = original_meta
+    src.of_results = original_of_results
+    src.espn_results_for = original_espn_results
+print("Current OpenFootball training precedence OK")
+
 print("\nTelegram handlers OK; subscribers:", tb.load_subs())
 print("ALL OFFLINE TESTS PASSED")
