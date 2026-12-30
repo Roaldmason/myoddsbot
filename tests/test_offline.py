@@ -56,7 +56,8 @@ def fake_get(url, *, headers=None, params=None, provider="", **kw):
         short = lambda t: t.replace(" FC", "")
         books = [{"key": "bookA", "title": "BookA", "markets": [
             {"key": "h2h", "outcomes": [{"name": short(teams[0]), "price": 1.80}, {"name": short(teams[1]), "price": 4.40}, {"name": "Draw", "price": 3.70}]},
-            {"key": "totals", "outcomes": [{"name": "Over", "point": 2.5, "price": 1.85}, {"name": "Under", "point": 2.5, "price": 2.0}]}]},
+            {"key": "totals", "outcomes": [{"name": "Over", "point": 2.5, "price": 1.85}, {"name": "Under", "point": 2.5, "price": 2.0}]},
+            {"key": "btts", "outcomes": [{"name": "Yes", "price": 1.90}, {"name": "No", "price": 1.85}]}]},
             {"key": "bookB", "title": "BookB", "markets": [
             {"key": "h2h", "outcomes": [{"name": short(teams[0]), "price": 1.75}, {"name": short(teams[1]), "price": 4.60}, {"name": "Draw", "price": 3.60}]}]}]
         return Resp(True, 200, [{"id": "e1", "home_team": short(teams[0]), "away_team": short(teams[1]), "commence_time": iso(1), "bookmakers": books}],
@@ -125,6 +126,8 @@ one = [s for s in m0["selections"] if s["market"] == "1X2"]
 assert abs(sum(s["prob"] for s in one) - 1) < 0.01
 live = [s for s in m0["selections"] if s["odds_src"] == "live"]
 assert any(s["label"].endswith("Win") for s in live) and any(s["label"] == "Over 2.5" for s in live)
+assert any(s["code"] == "BTTS_Y" and s["odds_src"] == "live" for s in m0["selections"])
+assert any(s.get("model_prob") is not None and s.get("market_prob") is not None for s in m0["selections"])
 markets = {s["market"] for s in m0["selections"]}
 for need in ("1X2", "Double Chance", "Total Goals", "GG / NG", "Team Goals", "Win Either Half", "Draw at 5 min", "Draw at 10 min"):
     assert need in markets, need
@@ -193,9 +196,10 @@ class Ctx:
 async def run():
     for fn, args in ((tb.cmd_football, []), (tb.cmd_football, ["PL"]), (tb.cmd_nba, []), (tb.cmd_euroleague, []), (tb.cmd_tennis, []),
                      (tb.cmd_match, ["Sinner"]), (tb.cmd_match, [teams[0].split()[0]]), (tb.cmd_odds, []), (tb.cmd_odds, ["10", "football"]),
-                     (tb.cmd_leagues, []), (tb.cmd_status, []), (tb.cmd_start, [])):
+                     (tb.cmd_leagues, []), (tb.cmd_status, []), (tb.cmd_performance, []), (tb.cmd_results, []),
+                     (tb.cmd_start, [])):
         sent.clear(); await fn(Upd(), Ctx(args)); assert sent, fn.__name__
-    for data in ("odds:20:all", "scope:tennis", "league:PL", "menu:odds"):
+    for data in ("odds:20:all", "scope:tennis", "league:PL", "menu:odds", "menu:performance", "menu:results"):
         sent.clear(); await tb.on_button(Upd(data), Ctx()); assert sent, data
 asyncio.run(run())
 print("\nTelegram handlers OK; subscribers:", tb.load_subs())

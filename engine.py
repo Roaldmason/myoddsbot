@@ -10,11 +10,12 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 
 import sources as src
-from config import (BALLDONTLIE_KEY, COMPETITIONS, COMP_BY_KEY, FIXTURE_DAYS_AHEAD, MODEL_WEIGHT, SEASON,
-                    VALUE_EDGE, APISPORTS_KEY, FOOTBALL_DATA_KEY, ODDS_API_KEY)
+from config import (BALLDONTLIE_KEY, BLEND_DEFAULTS, COMPETITIONS, COMP_BY_KEY, ESPN_RESULTS_DAYS,
+                    FIXTURE_DAYS_AHEAD, MODEL_WEIGHT, SEASON, TUNE_INTERVAL_HOURS, VALUE_EDGE,
+                    APISPORTS_KEY, FOOTBALL_DATA_KEY, ODDS_API_KEY)
 from models import (market_implied_lambdas, BasketballModel, CornerModel, GoalModel, backtest_football, basketball_selections, elo_from_points,
                     elo_update, elo_win_prob, est_odds, football_probabilities, football_selections, norm_team,
-                    same_player, same_team, tennis_selections)
+                    same_player, same_team, tennis_selections, tune_goal_model)
 from store import now_utc, path, read_json, write_json
 
 logger = logging.getLogger(__name__)
@@ -74,6 +75,24 @@ def _merge_history(old: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
     return df.reset_index(drop=True)
 
 
+def _espn_result_fallback(comp, hist, meta, notes, seen_err, progress):
+    """Fill recent finished matches from ESPN when the keyed feed cannot provide them."""
+    key = comp["key"]
+    if key not in src.ESPN_SOCCER_LEAGUES:
+        return hist
+    cache_key = f"espn:{key}"
+    if not _stale(meta, cache_key, 6):
+        return hist
+    _say(progress, f"ESPN results {comp['name']} ...")
+    df, err = src.espn_results_for(key, days=ESPN_RESULTS_DAYS)
+    meta[cache_key] = now_utc().timestamp()
+    if err:
+        _note_once(notes, seen_err, ("espn", key), f"{comp['name']} ESPN results: {err}")
+    # ESPN also returns upcoming fixtures; only completed scores belong in history.
+    df = df.dropna(subset=["home_goals", "away_goals"]).reindex(columns=src.RESULT_COLS)
+    return _merge_history(hist, df)
+
+
 def update_football_results(notes, progress):
     hist = load_football_history()
     meta = _meta()
@@ -81,30 +100,36 @@ def update_football_results(notes, progress):
     for comp in COMPETITIONS:
         if comp["sport"] != "football":
             continue
-        if comp["src"] == "fd" and not FOOTBALL_DATA_KEY:
-            continue
-        if comp["src"] == "apisports" and not APISPORTS_KEY:
-            continue
-        for season in (SEASON - 1, SEASON):
-            mkey = f"res:{comp['key']}:{season}"
-            if not _stale(meta, mkey, 9999 if season < SEASON else 12):
-                continue
-            if (comp["src"], season) in blocked:
-                continue
-            _say(progress, f"Results {comp['name']} {season} ...")
-            df, err = (src.fd_results(comp, season) if comp["src"] == "fd" else src.apis_results(comp, season))
-            if err:
-                if comp["src"] == "apisports" and ("plan" in err.lower() or "access" in err.lower()):
-                    blocked.add((comp["src"], season))
-                    _note_once(notes, seen_err, ("plan", season),
-                               f"API-Football season {season}: {err} (affects Europa/Conference/Nations League/AFCON results)")
-                else:
-                    notes.append(f"{comp['name']} {season} results: {err}")
-                if "budget" in err:
-                    break
-                continue
-            hist = _merge_history(hist, df)
-            meta[mkey] = now_utc().timestamp()
+        has_key = ((comp["src"] == "fd" and FOOTBALL_DATA_KEY) or
+                   (comp["src"] == "apisports" and APISPORTS_KEY))
+        needs_espn = not has_key
+        if has_key:
+            for season in (SEASON - 1, SEASON):
+                mkey = f"res:{comp['key']}:{season}"
+                if not _stale(meta, mkey, 9999 if season < SEASON else 12):
+                    continue
+                if (comp["src"], season) in blocked:
+                    needs_espn = True
+                    continue
+                _say(progress, f"Results {comp['name']} {season} ...")
+                df, err = (src.fd_results(comp, season) if comp["src"] == "fd" else src.apis_results(comp, season))
+                if err:
+                    needs_espn = True
+                    if comp["src"] == "apisports" and ("plan" in err.lower() or "access" in err.lower()):
+                        blocked.add((comp["src"], season))
+                        _note_once(notes, seen_err, ("plan", season),
+                                   f"API-Football season {season}: {err} (affects Europa/Conference/Nations League/AFCON results)")
+                    else:
+                        notes.append(f"{comp['name']} {season} results: {err}")
+                    if "budget" in err:
+                        break
+                    continue
+                hist = _merge_history(hist, df)
+                meta[mkey] = now_utc().timestamp()
+                if season == SEASON and df.empty:
+                    needs_espn = True
+        if needs_espn:
+            hist = _espn_result_fallback(comp, hist, meta, notes, seen_err, progress)
     hist.to_csv(path("football_history.csv"), index=False)
     write_json("meta.json", meta)
     return hist
@@ -180,6 +205,9 @@ def _price_for(code, ev, cons):
     if code in ("H", "A", "D"):
         name = {"H": ev["home"], "A": ev["away"], "D": "Draw"}[code]
         hit = best.get(("h2h", name))
+        if hit is None and code in ("H", "A"):
+            hit = next((value for (kind, outcome), value in best.items()
+                        if kind == "h2h" and same_team(outcome, name)), None)
     elif code.startswith(("O", "U")):
         hit = best.get(("tot", code[1:], "Over" if code[0] == "O" else "Under"))
     elif code.startswith("BTTS"):
@@ -189,22 +217,59 @@ def _price_for(code, ev, cons):
     return (hit[0], hit[1]) if hit else (None, None)
 
 
-def _records(sels, ev, cons):
+def _market_prob_for(code, ev, cons):
+    """De-vigged bookmaker-consensus probability for a selection code, or None."""
+    if not code or not ev or not cons:
+        return None
+    if code in ("H", "A", "D"):
+        name = {"H": ev["home"], "A": ev["away"], "D": "Draw"}[code]
+        if code == "D":
+            return cons["h2h"].get("Draw")
+        return next((p for outcome, p in cons["h2h"].items() if same_team(outcome, name)), None)
+    if code.startswith(("O", "U")):
+        t = cons["totals"].get(code[1:])
+        if t:
+            return t["Over"] if code[0] == "O" else t["Under"]
+        return None
+    if code.startswith("BTTS"):
+        b = cons.get("btts") or {}
+        if b.get("Yes") is not None and b.get("No") is not None:
+            return b["Yes"] if code.endswith("Y") else b["No"]
+    return None
+
+
+def _records(sels, ev, cons, model_probs=None):
+    """Price every selection. model_probs keeps the pre-blend model probability so the
+    settlement log can later learn how much weight the bookmaker should get."""
     out = []
+    model_probs = model_probs or {}
     for market, label, prob, code in sels:
         price, book = _price_for(code, ev, cons)
-        rec = {"market": market, "label": label, "prob": round(prob, 4)}
+        mkt = _market_prob_for(code, ev, cons)
+        mp = model_probs.get((market, label)) if model_probs else None
+        rec = {"market": market, "label": label, "prob": round(prob, 4),
+               "model_prob": round(float(mp), 4) if mp is not None else None, "code": code}
+        if mkt is not None:
+            rec["market_prob"] = round(float(mkt), 4)
         if price:
-            rec.update(odds=round(price, 2), odds_src="live", book=book, edge=round(prob - 1 / price, 4),
-                       value=bool(prob - 1 / price >= VALUE_EDGE and prob >= 0.5))
+            edge = prob - 1 / price
+            rec.update(odds=round(price, 2), odds_src="live", book=book, edge=round(edge, 4),
+                       value=bool(edge >= VALUE_EDGE and prob >= 0.5))
         else:
             rec.update(odds=est_odds(prob), odds_src="est", book=None, edge=None, value=False)
         out.append(rec)
     return out
 
 
-def _blend(model_p, market_p):
-    return MODEL_WEIGHT * model_p + (1 - MODEL_WEIGHT) * market_p
+def _weights() -> dict:
+    """Blend weights learned from settled predictions (fallback: config defaults)."""
+    w = _meta().get("blend_weights") or {}
+    return {k: float(w.get(k, BLEND_DEFAULTS[k])) for k in BLEND_DEFAULTS}
+
+
+def _blend(model_p, market_p, weight=None):
+    w = MODEL_WEIGHT if weight is None else weight
+    return w * model_p + (1 - w) * market_p
 
 
 def _within(kickoff, days):
@@ -218,13 +283,58 @@ def _within(kickoff, days):
 # ══════════════════════════════════════════════════════════════
 #  Football predictions
 # ══════════════════════════════════════════════════════════════
-def _fit_goal_models(hist, notes):
+def _stored_goal_params() -> dict | None:
+    """Saved hyper-parameters, or None if missing / older than TUNE_INTERVAL_HOURS."""
+    p = _meta().get("goal_model_params") or {}
+    if "half_life" not in p or "alpha" not in p:
+        return None
+    ts = p.get("tuned_at")
+    if ts:
+        try:
+            age = now_utc().timestamp() - pd.Timestamp(ts).timestamp()
+            if age > TUNE_INTERVAL_HOURS * 3600:
+                return None
+        except (TypeError, ValueError):
+            pass
+    return {"half_life": float(p["half_life"]), "alpha": float(p["alpha"])}
+
+
+def run_tune(progress=None) -> dict:
+    """Rolling-origin hyper-parameter search for the goals model; saved to meta.json."""
+    hist = load_football_history()
+    club = hist[hist["league_key"].isin(
+        [k for k, c in COMP_BY_KEY.items() if c.get("group", "club") == "club"])]
+    if len(club) < 300:
+        return {}
+    _say(progress, f"Tuning goals model on {len(club)} matches ...")
+    res = tune_goal_model(_canon(club))
+    if res:
+        res["tuned_at"] = now_utc().isoformat()
+        meta = _meta()
+        meta["goal_model_params"] = res
+        write_json("meta.json", meta)
+    return res
+
+
+def _fit_goal_models(hist, notes, progress=None):
     models = {}
     groups = {c["key"]: c.get("group", "club") for c in COMPETITIONS}
     hist = hist.copy()
     hist["group"] = hist["league_key"].map(groups).fillna("club")
+    params = _stored_goal_params()
+    if params is None:
+        club = hist[hist["group"] == "club"]
+        if len(club) >= 300:
+            _say(progress, "Tuning goals model (first run) ...")
+            try:
+                tuned = run_tune(progress)
+                params = {"half_life": tuned["half_life"], "alpha": tuned["alpha"]} if tuned else None
+            except Exception as e:      # tuning must never stop a refresh
+                logger.exception("goals model tuning failed")
+                notes.append(f"Model tuning failed: {type(e).__name__}")
+    kw = {} if params is None else {"half_life_days": params["half_life"], "alpha": params["alpha"]}
     for g, sub in hist.groupby("group"):
-        m = GoalModel().fit(_canon(sub))
+        m = GoalModel(**kw).fit(_canon(sub))
         if m.fitted:
             models[g] = m
         else:
@@ -260,8 +370,15 @@ def _market_only_football(comp, events, notes_seen, matches):
         if any(v is None for v in mk.values()):
             continue
         t25 = cons["totals"].get("2.5")
-        lh, la = market_implied_lambdas(mk["H"], mk["D"], mk["A"], t25["Over"] if t25 else None)
+        btts_yes = (cons.get("btts") or {}).get("Yes")
+        lh, la = market_implied_lambdas(mk["H"], mk["D"], mk["A"], t25["Over"] if t25 else None, btts_yes)
         pr = football_probabilities(lh, la)
+        # Where the market is quoted directly, keep its de-vigged probability rather
+        # than losing it through an approximate Poisson fit.
+        if t25:
+            pr["over"][2.5] = t25["Over"]
+        if btts_yes is not None:
+            pr["btts"] = btts_yes
         sels = football_selections(ev["home"], ev["away"], pr)
         matches.append({
             "id": f"{comp['key']}:{ev['id']}", "sport": "football", "league_key": comp["key"], "league": comp["name"],
@@ -289,7 +406,8 @@ def predict_football(progress, notes, sports_active):
     days = FIXTURE_DAYS_AHEAD
     seen_err = set()
     hist = update_football_results(notes, progress)
-    goal_models = _fit_goal_models(hist, notes)
+    goal_models = _fit_goal_models(hist, notes, progress)
+    w = _weights()
     corner_model, n_corner = _fit_corner_model()
     if corner_model is None:
         notes.append(f"Corners: not enough corner data yet ({n_corner}/{MIN_CORNER_MATCHES} matches) - corner picks are off")
@@ -338,38 +456,50 @@ def predict_football(progress, notes, sports_active):
                              f"{r.home_team if h is None else r.away_team}")
                 continue
             lh, la = model.lambdas(h, a, comp["key"])
-            pr = football_probabilities(lh, la)
+            pr_model = football_probabilities(lh, la)
+            pr = {**pr_model, "over": dict(pr_model["over"])}
             ev = src.match_odds_event(events, r.home_team, r.away_team, same_team)
             cons = src.consensus(ev) if ev else None
             source = "model"
-            if cons and cons["h2h"]:
-                mk = {"H": None, "D": None, "A": None}
-                for name, p in cons["h2h"].items():
-                    if name == "Draw":
-                        mk["D"] = p
-                    elif same_team(name, r.home_team):
-                        mk["H"] = p
-                    elif same_team(name, r.away_team):
-                        mk["A"] = p
-                if all(v is not None for v in mk.values()):
-                    bl = {"H": _blend(pr["home"], mk["H"]), "D": _blend(pr["draw"], mk["D"]), "A": _blend(pr["away"], mk["A"])}
-                    s = sum(bl.values())
-                    pr["home"], pr["draw"], pr["away"] = bl["H"] / s, bl["D"] / s, bl["A"] / s
-                    source = "model+market"
+            if cons:
+                if cons["h2h"]:
+                    mk = {"H": None, "D": None, "A": None}
+                    for name, p in cons["h2h"].items():
+                        if name == "Draw":
+                            mk["D"] = p
+                        elif same_team(name, r.home_team):
+                            mk["H"] = p
+                        elif same_team(name, r.away_team):
+                            mk["A"] = p
+                    if all(v is not None for v in mk.values()):
+                        bl = {"H": _blend(pr_model["home"], mk["H"], w["1x2"]),
+                              "D": _blend(pr_model["draw"], mk["D"], w["1x2"]),
+                              "A": _blend(pr_model["away"], mk["A"], w["1x2"])}
+                        s = sum(bl.values())
+                        pr["home"], pr["draw"], pr["away"] = bl["H"] / s, bl["D"] / s, bl["A"] / s
+                        source = "model+market"
+                # Totals and BTTS are independent markets: use them even when the
+                # bookmaker does not quote a complete 1X2 market.
                 tl = cons["totals"].get("2.5")
                 if tl:
-                    pr["over"][2.5] = _blend(pr["over"][2.5], tl["Over"])
+                    pr["over"][2.5] = _blend(pr_model["over"][2.5], tl["Over"], w["over25"])
+                    source = "model+market"
+                if cons.get("btts") and cons["btts"].get("Yes") is not None:
+                    pr["btts"] = _blend(pr_model["btts"], cons["btts"]["Yes"], w["btts"])
+                    source = "model+market"
             corner_probs = None
             if corner_model:
                 ch, ca = _resolve(corner_model, r.home_team), _resolve(corner_model, r.away_team)
                 if ch and ca:
                     corner_probs = {ln: corner_model.over_prob(ch, ca, comp["key"], ln) for ln in CORNER_LINES}
+            sels_model = football_selections(r.home_team, r.away_team, pr_model, corner_probs)
             sels = football_selections(r.home_team, r.away_team, pr, corner_probs)
+            model_probs = {(m, l): p for m, l, p, _ in sels_model}
             matches.append({
                 "id": f"{comp['key']}:{r.fixture_id}", "sport": "football", "league_key": comp["key"], "league": comp["name"],
                 "home": r.home_team, "away": r.away_team, "kickoff": str(r.kickoff), "source": source,
                 "info": {"xg_home": round(lh, 2), "xg_away": round(la, 2)},
-                "selections": _records(sels, ev, cons)})
+                "selections": _records(sels, ev, cons, model_probs)})
     return matches
 
 
@@ -493,6 +623,7 @@ def _best_of(tour, tournament):
 def predict_tennis(progress, notes, sports_active):
     store = read_json("tennis_elo.json", {"players": {}, "seen": []}) or {"players": {}, "seen": []}
     players, seen = store["players"], set(store["seen"])
+    results = store.get("results", [])
     out = []
     for comp in (COMP_BY_KEY["ATP"], COMP_BY_KEY["WTA"]):
         tour = comp["code"]
@@ -513,6 +644,8 @@ def predict_tennis(progress, notes, sports_active):
             if a and b:
                 a["elo"], b["elo"] = elo_update(a["elo"], a["n"], b["elo"], b["n"], m["winner"] == m["a"])
                 a["n"] += 1; b["n"] += 1
+            results.append({"match_id": m["match_id"], "a": m["a"], "b": m["b"],
+                            "winner": m.get("winner"), "date": (m.get("kickoff") or "")[:10]})
             seen.add(m["match_id"])
         events = []
         if upcoming and ODDS_API_KEY:
@@ -546,6 +679,7 @@ def predict_tennis(progress, notes, sports_active):
                         "info": {"elo_a": round(a["elo"]), "elo_b": round(b["elo"]), "best_of": _best_of(tour, m["tournament"])},
                         "selections": _records(sels, ev, cons)})
     store["players"], store["seen"] = players, list(seen)[-6000:]
+    store["results"] = results[-2000:]
     write_json("tennis_elo.json", store)
     return out
 
@@ -574,6 +708,11 @@ def refresh(progress=None) -> dict:
         notes = list(dict.fromkeys(notes))
         data = {"generated_at": now_utc().isoformat(), "notes": notes, "matches": matches}
         write_json("picks.json", data)
+        try:                                    # snapshot the picks so results can be settled later
+            import settle
+            settle.log_picks(data)
+        except Exception:
+            logger.exception("could not log picks for settlement")
         _say(progress, f"Done: {len(matches)} matches")
         return {"ok": True, "notes": notes, "matches": len(matches)}
     finally:
@@ -613,3 +752,20 @@ def run_backtest() -> dict:
     meta["backtest"] = res
     write_json("meta.json", meta)
     return res
+
+
+def latest_results(league_key: str | None = None, days: int = 7, limit: int = 40) -> list:
+    """Finished matches already stored locally (data/football_history.csv), newest first."""
+    hist = load_football_history()
+    if hist.empty:
+        return []
+    d = hist.dropna(subset=["home_goals", "away_goals"]).copy()
+    d["_d"] = pd.to_datetime(d["date"], utc=True, errors="coerce")
+    cutoff = pd.Timestamp(now_utc()) - pd.Timedelta(days=days)
+    d = d[d["_d"] >= cutoff]
+    if league_key:
+        d = d[d["league_key"].str.upper() == league_key.upper()]
+    d = d.sort_values("_d", ascending=False).head(limit)
+    return [{"date": r.date, "league": r.league, "league_key": r.league_key, "home": r.home_team,
+             "away": r.away_team, "home_goals": int(r.home_goals), "away_goals": int(r.away_goals)}
+            for r in d.itertuples()]

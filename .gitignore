@@ -9,3 +9,5 @@ data/budget.json
 data/odds_cache.json
 data/meta.json
 data/picks.json
+data/picks_log.json
+data/settled.json

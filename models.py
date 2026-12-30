@@ -238,9 +238,11 @@ def football_probabilities(lh: float, la: float) -> dict:
     }
 
 
-def market_implied_lambdas(p_home: float, p_draw: float, p_away: float, p_over25: float | None = None):
-    """Find the two Poisson rates that reproduce a bookmaker-consensus 1X2 (and Over 2.5) price.
-    Lets us price every other market for competitions where we have no results data."""
+def market_implied_lambdas(p_home: float, p_draw: float, p_away: float, p_over25: float | None = None,
+                           p_btts: float | None = None):
+    """Find the two Poisson rates that reproduce bookmaker-consensus prices.
+    Lets us price every other market for competitions where we have no results data.
+    BTTS is optional; when available it helps identify the two scoring rates."""
     from scipy.optimize import minimize
 
     def loss(x):
@@ -249,6 +251,8 @@ def market_implied_lambdas(p_home: float, p_draw: float, p_away: float, p_over25
         e = (pr["home"] - p_home) ** 2 + (pr["draw"] - p_draw) ** 2 + (pr["away"] - p_away) ** 2
         if p_over25 is not None:
             e += 2.0 * (pr["over"][2.5] - p_over25) ** 2
+        if p_btts is not None:
+            e += (pr["btts"] - p_btts) ** 2
         return e
 
     best = None
@@ -265,9 +269,9 @@ def football_selections(home: str, away: str, pr: dict, corner_probs: dict | Non
     h, d, a = pr["home"], pr["draw"], pr["away"]
     out = [
         ("1X2", f"{home} Win", h, "H"), ("1X2", "Draw", d, "D"), ("1X2", f"{away} Win", a, "A"),
-        ("Double Chance", f"{home} or Draw", h + d, None), ("Double Chance", f"{away} or Draw", a + d, None),
-        ("Double Chance", f"{home} or {away}", h + a, None),
-        ("Draw No Bet", f"{home} (DNB)", h / (h + a), None), ("Draw No Bet", f"{away} (DNB)", a / (h + a), None),
+        ("Double Chance", f"{home} or Draw", h + d, "DC_HD"), ("Double Chance", f"{away} or Draw", a + d, "DC_AD"),
+        ("Double Chance", f"{home} or {away}", h + a, "DC_HA"),
+        ("Draw No Bet", f"{home} (DNB)", h / (h + a), "DNB_H"), ("Draw No Bet", f"{away} (DNB)", a / (h + a), "DNB_A"),
     ]
     for line, p in pr["over"].items():
         out.append(("Total Goals", f"Over {line}", p, f"O{line}"))
@@ -275,65 +279,135 @@ def football_selections(home: str, away: str, pr: dict, corner_probs: dict | Non
     out += [
         ("GG / NG", "GG (both teams score)", pr["btts"], "BTTS_Y"),
         ("GG / NG", "NG (not both score)", 1 - pr["btts"], "BTTS_N"),
-        ("Team Goals", f"{home} over 1.5 goals", pr["home_o15"], None),
-        ("Team Goals", f"{away} over 1.5 goals", pr["away_o15"], None),
-        ("Win Either Half", f"{home} wins either half", pr["either_half"][0], None),
-        ("Win Either Half", f"{away} wins either half", pr["either_half"][1], None),
-        ("1st Half", "1H Over 0.5 goals", pr["h1_over05"], None),
-        ("1st Half", "1H Over 1.5 goals", pr["h1_over15"], None),
-        ("1st Half", "1H Draw", pr["h1_draw"], None),
+        ("Team Goals", f"{home} over 1.5 goals", pr["home_o15"], "O15_H"),
+        ("Team Goals", f"{away} over 1.5 goals", pr["away_o15"], "O15_A"),
+        ("Win Either Half", f"{home} wins either half", pr["either_half"][0], "WEH_H"),
+        ("Win Either Half", f"{away} wins either half", pr["either_half"][1], "WEH_A"),
+        ("1st Half", "1H Over 0.5 goals", pr["h1_over05"], "H1_O05"),
+        ("1st Half", "1H Over 1.5 goals", pr["h1_over15"], "H1_O15"),
+        ("1st Half", "1H Draw", pr["h1_draw"], "H1_D"),
     ]
     for m, p in pr["early_draw"].items():
-        out.append((f"Draw at {m} min", f"Level at {m}:00 (incl. 0-0)", p, None))
+        out.append((f"Draw at {m} min", f"Level at {m}:00 (incl. 0-0)", p, f"DRAW{m}"))
     for line, p in (corner_probs or {}).items():
-        out.append(("Corners", f"Over {line} corners", p, None))
-        out.append(("Corners", f"Under {line} corners", 1 - p, None))
+        out.append(("Corners", f"Over {line} corners", p, f"COR_O{line}"))
+        out.append(("Corners", f"Under {line} corners", 1 - p, f"COR_U{line}"))
     return [(m, l, float(p), c) for m, l, p, c in out]
 
 
-def backtest_football(df: pd.DataFrame, test_frac: float = 0.2, alphas=(0.002, 0.005, 0.01, 0.02, 0.05),
-                      half_life: float = 240.0) -> dict:
-    """Train on the older matches, predict the newest ones and report honest numbers."""
+def backtest_football(df: pd.DataFrame, test_frac: float = 0.2,
+                      alphas=(0.001, 0.005, 0.02), half_life: float | None = None,
+                      half_lives=(150, 450, 1500, 3000), folds: int = 2) -> dict:
+    """Chronological holdout with hyper-parameters selected inside the training period.
+
+    The newest `test_frac` of matches is never used to choose half-life or alpha.
+    That distinction matters: selecting on the test set makes the reported accuracy
+    look better than it will be on future matches.
+    """
     d = df.dropna(subset=["home_team", "away_team", "home_goals", "away_goals"]).copy()
     d["date"] = _to_date(d["date"])
     d = d.dropna(subset=["date"]).sort_values("date").reset_index(drop=True)
     if "league_key" not in d.columns:
         d["league_key"] = d["league"]
+    if len(d) < 100:
+        return {}
     cut = int(len(d) * (1 - test_frac))
     train, test = d.iloc[:cut], d.iloc[cut:]
+    if len(train) < 30 or test.empty:
+        return {}
+    grid = (half_life,) if half_life is not None else tuple(half_lives)
+    tuned = tune_goal_model(train, folds=folds, half_lives=grid, alphas=alphas) if len(train) >= 300 else {}
+    hl = tuned.get("half_life", grid[0])
+    alpha = tuned.get("alpha", alphas[0])
+    m = GoalModel(half_life_days=hl, alpha=alpha).fit(train)
     base_h = float((train.home_goals > train.away_goals).mean())
     base_d = float((train.home_goals == train.away_goals).mean())
     base_a = 1 - base_h - base_d
-    best = None
-    for alpha in alphas:
-        m = GoalModel(half_life_days=half_life, alpha=alpha).fit(train)
-        ll, ll_base, hits, n, over_hits, btts_hits, n_over = 0.0, 0.0, 0, 0, 0, 0, 0
-        for r in test.itertuples():
-            lam = m.lambdas(r.home_team, r.away_team, r.league_key)
-            if lam is None:
-                continue
-            pr = football_probabilities(*lam)
-            res = 0 if r.home_goals > r.away_goals else (1 if r.home_goals == r.away_goals else 2)
-            probs = [pr["home"], pr["draw"], pr["away"]]
-            ll += -math.log(max(1e-9, probs[res]))
-            ll_base += -math.log(max(1e-9, [base_h, base_d, base_a][res]))
-            hits += int(int(np.argmax(probs)) == res)
-            n += 1
-            over_hits += int((pr["over"][2.5] > 0.5) == ((r.home_goals + r.away_goals) > 2.5))
-            btts_hits += int((pr["btts"] > 0.5) == (r.home_goals > 0 and r.away_goals > 0))
-        if n == 0:
+    ll = ll_base = over_ll = btts_ll = 0.0
+    hits = over_hits = btts_hits = n = 0
+    over_actual, btts_actual = [], []
+    for r in test.itertuples():
+        lam = m.lambdas(r.home_team, r.away_team, r.league_key)
+        if lam is None:
             continue
-        rec = {"alpha": alpha, "n_test": n, "n_train": len(train), "logloss": ll / n, "logloss_baseline": ll_base / n,
-               "acc_1x2": hits / n, "acc_over25": over_hits / n, "acc_btts": btts_hits / n}
-        if best is None or rec["logloss"] < best["logloss"]:
-            best = rec
-    if best is None:
+        pr = football_probabilities(*lam)
+        res = 0 if r.home_goals > r.away_goals else (1 if r.home_goals == r.away_goals else 2)
+        probs = [pr["home"], pr["draw"], pr["away"]]
+        over = (r.home_goals + r.away_goals) > 2.5
+        btts = r.home_goals > 0 and r.away_goals > 0
+        p_over, p_btts = pr["over"][2.5], pr["btts"]
+        ll += -math.log(max(1e-9, probs[res]))
+        ll_base += -math.log(max(1e-9, [base_h, base_d, base_a][res]))
+        over_ll += -math.log(max(1e-9, p_over if over else 1 - p_over))
+        btts_ll += -math.log(max(1e-9, p_btts if btts else 1 - p_btts))
+        hits += int(int(np.argmax(probs)) == res)
+        over_hits += int((p_over > 0.5) == over)
+        btts_hits += int((p_btts > 0.5) == btts)
+        over_actual.append(over)
+        btts_actual.append(btts)
+        n += 1
+    if n == 0:
         return {}
-    ov = float(((test.home_goals + test.away_goals) > 2.5).mean())
-    bt = float(((test.home_goals > 0) & (test.away_goals > 0)).mean())
-    best["acc_over25_baseline"] = max(ov, 1 - ov)
-    best["acc_btts_baseline"] = max(bt, 1 - bt)
-    return best
+    ov = float(np.mean(over_actual))
+    bt = float(np.mean(btts_actual))
+    return {"half_life": hl, "alpha": alpha, "n_test": n, "n_train": len(train),
+            "coverage": round(n / len(test), 4), "logloss": ll / n, "logloss_baseline": ll_base / n,
+            "logloss_over25": over_ll / n, "logloss_btts": btts_ll / n,
+            "acc_1x2": hits / n, "acc_over25": over_hits / n, "acc_btts": btts_hits / n,
+            "acc_over25_baseline": max(ov, 1 - ov), "acc_btts_baseline": max(bt, 1 - bt),
+            "tuned_on_training_only": bool(tuned)}
+
+
+def tune_goal_model(df: pd.DataFrame, folds: int = 3,
+                    half_lives=(150, 450, 1500, 3000),
+                    alphas=(0.001, 0.005, 0.02)) -> dict:
+    """Rolling-origin tuning of the goals model. Each fold fits on every earlier block
+    and scores 1X2 log-loss on the next block; the best average hyperparameters win.
+    Much more honest than the single train/test split used by a one-off backtest."""
+    d = df.dropna(subset=["home_team", "away_team", "home_goals", "away_goals"]).copy()
+    d["date"] = _to_date(d["date"])
+    d = d.dropna(subset=["date"]).sort_values("date").reset_index(drop=True)
+    if "league_key" not in d.columns:
+        d["league_key"] = d["league"]
+    n = len(d)
+    if n < 300:
+        return {}
+    block = max(100, n // (folds + 1))
+    scores: dict = {}
+    for k in range(1, folds + 1):
+        cut = min(n - 1, k * block)
+        train, test = d.iloc[:cut], d.iloc[cut:cut + block]
+        if len(train) < 100 or len(test) < 30:
+            continue
+        for hl in half_lives:
+            for alpha in alphas:
+                m = GoalModel(half_life_days=hl, alpha=alpha).fit(train)
+                ll, cnt = 0.0, 0
+                for r in test.itertuples():
+                    lam = m.lambdas(r.home_team, r.away_team, r.league_key)
+                    res = 0 if r.home_goals > r.away_goals else (1 if r.home_goals == r.away_goals else 2)
+                    if lam is None:
+                        # Every candidate is scored on the same rows. An unseen team
+                        # gets a uniform 1X2 loss rather than disappearing from the
+                        # validation average and making the model look artificially good.
+                        ll += math.log(3.0)
+                        cnt += 1
+                        continue
+                    pr = football_probabilities(*lam)
+                    ll += -math.log(max(1e-9, [pr["home"], pr["draw"], pr["away"]][res]))
+                    cnt += 1
+                if cnt:
+                    rec = scores.setdefault((hl, alpha), {"ll": 0.0, "n": 0})
+                    rec["ll"] += ll
+                    rec["n"] += cnt
+    if not scores:
+        return {}
+    ranked = sorted((v["ll"] / v["n"], hl, alpha) for (hl, alpha), v in scores.items())
+    ll, hl, alpha = ranked[0]
+    return {"half_life": hl, "alpha": alpha, "logloss": round(ll, 4), "folds": folds,
+            "candidates": len(scores),
+            "all": [{"half_life": h, "alpha": a, "logloss": round(v["ll"] / v["n"], 4)}
+                    for (h, a), v in sorted(scores.items(), key=lambda kv: kv[1]["ll"] / kv[1]["n"])]}
 
 
 # ══════════════════════════════════════════════════════════════
@@ -399,7 +473,7 @@ def basketball_selections(home: str, away: str, pred: dict, total_line: float | 
             if p >= 0.60 and (best is None or abs(p - 0.68) < abs(best[1] - 0.68)):
                 best = (line, p)
         if best and best[0] != 0:
-            out.append(("Handicap", f"{name} {best[0]:+.1f}", best[1], None))
+            out.append(("Handicap", f"{name} {best[0]:+.1f}", best[1], f"AH_{side}_{best[0]:+.1f}"))
     line = total_line if total_line else round(pred["total"] * 2) / 2.0
     p_over = float(1 - norm.cdf((line - pred["total"]) / pred["sd_total"]))
     out += [("Total Points", f"Over {line}", p_over, f"O{line}"), ("Total Points", f"Under {line}", 1 - p_over, f"U{line}")]
@@ -449,13 +523,13 @@ def tennis_selections(a: str, b: str, p_match: float, best_of: int = 3) -> list[
     # straight sets
     straight_a, straight_b = p ** need, q ** need
     out = [("Match Winner", f"{a} to win", p_match, "H"), ("Match Winner", f"{b} to win", 1 - p_match, "A"),
-           ("Sets", f"{a} wins at least one set", 1 - straight_b, None),
-           ("Sets", f"{b} wins at least one set", 1 - straight_a, None)]
+           ("Sets", f"{a} wins at least one set", 1 - straight_b, "SET_A1"),
+           ("Sets", f"{b} wins at least one set", 1 - straight_a, "SET_B1")]
     if best_of == 3:
         p3 = 2 * p * q
-        out += [("Sets", "Over 2.5 sets (goes to 3)", p3, None), ("Sets", "Under 2.5 sets (straight sets)", 1 - p3, None)]
+        out += [("Sets", "Over 2.5 sets (goes to 3)", p3, "O2.5"), ("Sets", "Under 2.5 sets (straight sets)", 1 - p3, "U2.5")]
     else:
         p4 = 3 * p ** 3 * q + 3 * q ** 3 * p
         p5 = 6 * p ** 3 * q ** 2 + 6 * q ** 3 * p ** 2
-        out += [("Sets", "Over 3.5 sets", p4 + p5, None), ("Sets", "Under 3.5 sets", 1 - p4 - p5, None)]
+        out += [("Sets", "Over 3.5 sets", p4 + p5, "O3.5"), ("Sets", "Under 3.5 sets", 1 - p4 - p5, "U3.5")]
     return [(m, l, float(x), c) for m, l, x, c in out]
