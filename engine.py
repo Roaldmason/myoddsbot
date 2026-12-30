@@ -24,6 +24,7 @@ _refresh_lock = threading.Lock()
 NAME2KEY = {c["name"]: c["key"] for c in COMPETITIONS}
 CORNER_LINES = (8.5, 9.5, 10.5)
 MIN_CORNER_MATCHES = 200
+OFFLINE_PICKS_FILE = "offline_picks.json"
 
 
 def _say(progress, msg):
@@ -43,7 +44,8 @@ def _note_once(notes, seen, key, text):
 
 
 def _meta():
-    return read_json("meta.json", {}) or {}
+    data = read_json("meta.json", {}) or {}
+    return data if isinstance(data, dict) else {}
 
 
 def _stale(meta, key, hours):
@@ -96,38 +98,44 @@ def _espn_result_fallback(comp, hist, meta, notes, seen_err, progress):
     return _merge_history(hist, df)
 
 
-def update_football_results(notes, progress):
+def update_football_results(notes, progress, offline=False):
     hist = load_football_history()
     meta = _meta()
     seen_err, blocked = set(), set()
     for comp in COMPETITIONS:
         if comp["sport"] != "football":
             continue
+        # Offline prediction generation uses only local OpenFootball files.
+        # Other providers and ESPN fallbacks are deliberately not called.
+        if offline and comp["src"] != "of":
+            continue
         # OpenFootball is keyless; fd and API-Football still require their keys.
         has_key = (comp["src"] == "of" or
                    (comp["src"] == "fd" and FOOTBALL_DATA_KEY) or
                    (comp["src"] == "apisports" and APISPORTS_KEY))
-        needs_espn = not has_key
+        needs_espn = not has_key and not offline
         if has_key:
             for season in (SEASON - 1, SEASON):
                 # Include the provider in the key: an old football-data.org
                 # timestamp must not suppress the first OpenFootball import.
                 mkey = f"res:{comp['src']}:{comp['key']}:{season}"
-                fresh = not _stale(meta, mkey, 9999 if season < SEASON else 12)
-                # Current OpenFootball data is checked on every refresh (its
-                # own cache TTL controls HTTP); prior seasons use the meta cache.
+                fresh = not offline and not _stale(meta, mkey, 9999 if season < SEASON else 12)
+                # Current OpenFootball data is checked on every online refresh
+                # (its own cache TTL controls HTTP); prior seasons use meta cache.
+                # Offline mode must inspect every local season file, regardless
+                # of provider timestamps written by an earlier online run.
                 if fresh and (comp["src"] != "of" or season < SEASON):
                     continue
                 if (comp["src"], season) in blocked:
-                    needs_espn = True
+                    needs_espn = not offline and season == SEASON
                     continue
                 _say(progress, f"Results {comp['name']} {season} ...")
                 if comp["src"] == "of":
-                    df, err = src.of_results(comp, season)
+                    df, err = src.of_results(comp, season, offline=offline)
                     info = getattr(df, "attrs", {}).get("openfootball", {})
                     for warning in getattr(df, "attrs", {}).get("warnings", []):
                         _note_once(notes, seen_err, ("ofwarning", comp["key"], season), warning)
-                    if season == SEASON and src.of_is_stale(comp, season, info):
+                    if not offline and season == SEASON and src.of_is_stale(comp, season, info):
                         needs_espn = True
                         _note_once(notes, seen_err, ("ofstale", comp["key"]),
                                    src.of_freshness_note(comp, season, info))
@@ -136,8 +144,13 @@ def update_football_results(notes, progress):
                 else:
                     df, err = src.apis_results(comp, season)
                 if err:
-                    needs_espn = True
-                    if comp["src"] == "apisports" and ("plan" in err.lower() or "access" in err.lower()):
+                    # A missing prior season must not override a good current
+                    # season OpenFootball import with ESPN data.
+                    needs_espn = not offline and season == SEASON
+                    if offline:
+                        _note_once(notes, seen_err, ("ofoffline", comp["key"], season),
+                                   f"{comp['name']} {season} OpenFootball cache unavailable: {err}")
+                    elif comp["src"] == "apisports" and ("plan" in err.lower() or "access" in err.lower()):
                         blocked.add((comp["src"], season))
                         _note_once(notes, seen_err, ("plan", season),
                                    f"API-Football season {season}: {err} (affects Europa/Conference/Nations League/AFCON results)")
@@ -147,13 +160,17 @@ def update_football_results(notes, progress):
                         break
                     continue
                 hist = _merge_history(hist, df)
-                meta[mkey] = now_utc().timestamp()
-                if season == SEASON and df.empty:
+                if not offline:
+                    meta[mkey] = now_utc().timestamp()
+                if not offline and season == SEASON and df.empty:
                     needs_espn = True
-        if needs_espn:
+        if needs_espn and not offline:
             hist = _espn_result_fallback(comp, hist, meta, notes, seen_err, progress)
-    hist.to_csv(path("football_history.csv"), index=False)
-    write_json("meta.json", meta)
+    # Offline generation may enrich the in-memory training set from local
+    # OpenFootball files, but it must not rewrite history or provider metadata.
+    if not offline:
+        hist.to_csv(path("football_history.csv"), index=False)
+        write_json("meta.json", meta)
     return hist
 
 
@@ -338,13 +355,13 @@ def run_tune(progress=None) -> dict:
     return res
 
 
-def _fit_goal_models(hist, notes, progress=None):
+def _fit_goal_models(hist, notes, progress=None, allow_tune=True):
     models = {}
     groups = {c["key"]: c.get("group", "club") for c in COMPETITIONS}
     hist = hist.copy()
     hist["group"] = hist["league_key"].map(groups).fillna("club")
     params = _stored_goal_params()
-    if params is None:
+    if params is None and allow_tune:
         club = hist[hist["group"] == "club"]
         if len(club) >= 300:
             _say(progress, "Tuning goals model (first run) ...")
@@ -428,11 +445,16 @@ def _fallback_football(comp, sports_active, notes, seen, matches):
         _market_only_football(comp, ev, seen, matches)
 
 
-def predict_football(progress, notes, sports_active):
+def predict_football(progress, notes, sports_active, offline=False):
     days = FIXTURE_DAYS_AHEAD
     seen_err = set()
-    hist = update_football_results(notes, progress)
-    goal_models = _fit_goal_models(hist, notes, progress)
+    if offline and not _has_offline_openfootball_data():
+        notes.append("Offline football: no usable local OpenFootball results; no predictions generated.")
+        return []
+    hist = update_football_results(notes, progress, offline=offline)
+    # Offline fitting must not invoke run_tune: that helper reads/writes the
+    # online history and meta.json. A saved tuning parameter is still reused.
+    goal_models = _fit_goal_models(hist, notes, progress, allow_tune=not offline)
     w = _weights()
     corner_model, n_corner = _fit_corner_model()
     if corner_model is None:
@@ -442,6 +464,8 @@ def predict_football(progress, notes, sports_active):
     for comp in COMPETITIONS:
         if comp["sport"] != "football":
             continue
+        if offline and comp["src"] != "of":
+            continue
         fx, err = None, None
         usable = (comp["src"] == "of" or
                   (comp["src"] == "fd" and FOOTBALL_DATA_KEY) or
@@ -449,7 +473,7 @@ def predict_football(progress, notes, sports_active):
         if usable:
             _say(progress, f"Fixtures {comp['name']} ...")
             if comp["src"] == "of":
-                fx, err = src.of_fixtures(comp, days)
+                fx, err = src.of_fixtures(comp, days, offline=offline)
             elif comp["src"] == "fd":
                 fx, err = src.fd_fixtures(comp, days)
             else:
@@ -457,6 +481,8 @@ def predict_football(progress, notes, sports_active):
             for warning in getattr(fx, "attrs", {}).get("warnings", []):
                 _note_once(notes, seen_err, ("fxwarning", comp["key"]), warning)
         if err or not usable:
+            if offline:
+                continue
             if err:
                 if comp["src"] == "apisports" and ("plan" in err.lower() or "access" in err.lower()):
                     _note_once(notes, seen_err, ("fxplan", err), f"API-Football fixtures: {err}")
@@ -467,6 +493,10 @@ def predict_football(progress, notes, sports_active):
             continue
         fx = fx[fx["kickoff"].map(lambda k: _within(k, days))]
         if fx.empty:
+            if offline:
+                _note_once(notes, seen_err, ("ofofflinefx", comp["key"]),
+                           f"{comp['name']}: no upcoming fixtures in the local OpenFootball cache")
+                continue
             if comp["src"] == "of":
                 _note_once(notes, seen_err, ("ofemptyfx", comp["key"]),
                            f"{comp['name']}: no upcoming timed OpenFootball fixtures; trying Odds API fallback")
@@ -474,15 +504,19 @@ def predict_football(progress, notes, sports_active):
             continue
         model = goal_models.get(comp.get("group", "club"))
         if model is None and comp["src"] in ("apisports", "of"):
+            if offline:
+                notes.append(f"{comp['name']}: not enough local OpenFootball history for the goals model")
+                continue
             _fallback_football(comp, sports_active, notes, seen_err, matches)
             continue
         events = []
-        keys = src.odds_key_for(comp, sports_active) if ODDS_API_KEY else []
-        for k in keys:
-            ev, oerr = src.odds_events(k)
-            if oerr and oerr != "cached":
-                notes.append(f"Odds {k}: {oerr}")
-            events += ev
+        if not offline:
+            keys = src.odds_key_for(comp, sports_active) if ODDS_API_KEY else []
+            for k in keys:
+                ev, oerr = src.odds_events(k)
+                if oerr and oerr != "cached":
+                    notes.append(f"Odds {k}: {oerr}")
+                events += ev
         for r in fx.itertuples():
             if model is None:
                 continue
@@ -494,7 +528,7 @@ def predict_football(progress, notes, sports_active):
             lh, la = model.lambdas(h, a, comp["key"])
             pr_model = football_probabilities(lh, la)
             pr = {**pr_model, "over": dict(pr_model["over"])}
-            ev = src.match_odds_event(events, r.home_team, r.away_team, same_team)
+            ev = None if offline else src.match_odds_event(events, r.home_team, r.away_team, same_team)
             cons = src.consensus(ev) if ev else None
             source = "model"
             if cons:
@@ -534,7 +568,9 @@ def predict_football(progress, notes, sports_active):
             matches.append({
                 "id": f"{comp['key']}:{r.fixture_id}", "sport": "football", "league_key": comp["key"], "league": comp["name"],
                 "home": r.home_team, "away": r.away_team, "kickoff": str(r.kickoff), "source": source,
-                "info": {"xg_home": round(lh, 2), "xg_away": round(la, 2)},
+                "info": {"xg_home": round(lh, 2), "xg_away": round(la, 2),
+                         "statistics_source": "openfootball_local" if offline else
+                         ("openfootball" if comp["src"] == "of" else comp["src"])},
                 "selections": _records(sels, ev, cons, model_probs)})
     return matches
 
@@ -723,32 +759,108 @@ def predict_tennis(progress, notes, sports_active):
 # ══════════════════════════════════════════════════════════════
 #  Public API
 # ══════════════════════════════════════════════════════════════
+def _has_offline_openfootball_data() -> bool:
+    """Whether local OpenFootball contains a usable finished result.
+
+    A fixtures-only file is not enough to train the goal model. Existing local
+    history may supplement the model, but it must not make a fixtures-only
+    OpenFootball cache look like a complete statistical data set.
+    """
+    for key in OPENFOOTBALL_LEAGUES:
+        comp = COMP_BY_KEY[key]
+        for season in (SEASON - 1, SEASON):
+            if not of.has_cached_matches(comp, season):
+                continue
+            rows, _ = of.results(comp, season, offline=True)
+            if rows:
+                return True
+    return False
+
+
 def _offline_refresh(progress=None) -> dict:
-    """Use only local files when offline; never replace good cache with empty data."""
+    """Refit football predictions from local OpenFootball data, without HTTP.
+
+    A separate offline_picks.json keeps the online cache intact. If no usable
+    local OpenFootball results exist, no new football is generated. Cached
+    picks may remain visible only as explicitly labelled stale fallback; they
+    are never presented as new model output.
+    """
     cached = load_picks()
     if not isinstance(cached, dict):
         cached = {"generated_at": now_utc().isoformat(), "notes": [], "matches": []}
-    # Do not write an empty/cache-marked file here. In particular, an offline
-    # run with no data must not make the next online run think fresh picks exist.
-    matches = cached.get("matches", [])
-    if not isinstance(matches, list):
-        matches = []
+    cached_matches = cached.get("matches", [])
+    if not isinstance(cached_matches, list):
+        cached_matches = []
     notes = ["Offline mode: provider requests are disabled; using local files only."]
-    if not matches:
-        notes.append("No cached predictions are available. Connect once to refresh, or use /offline for local status.")
+    if not _has_offline_openfootball_data():
+        notes.append("No usable local OpenFootball results are available; no new football predictions were generated.")
+        cached_football = [m for m in cached_matches
+                           if isinstance(m, dict) and m.get("sport") == "football"]
+        if cached_matches:
+            notes.append("Cached picks are shown only as a stale fallback; they were not regenerated from OpenFootball statistics.")
+        else:
+            notes.append("No data-backed predictions are available. Connect once to refresh to create the OpenFootball cache.")
+        _say(progress, notes[0])
+        return {"ok": True, "notes": notes, "matches": len(cached_matches),
+                "football_matches": 0, "cached_football_matches": len(cached_football),
+                "offline": True, "generated": False,
+                "offline_fallback": not bool(cached.get("offline_generated"))}
+
+    notes.append("Refitting the online football model with local OpenFootball statistics.")
+    try:
+        generated = predict_football(progress, notes, [], offline=True)
+    except Exception as e:
+        logger.exception("offline football prediction failed")
+        notes.append(f"Offline football prediction failed: {type(e).__name__}: {e}")
+        generated = []
+    if not generated:
+        notes.append("No new offline football predictions could be generated; the existing cache was left unchanged. Any displayed picks are stale fallback, not new model output.")
+        cached_football = [m for m in cached_matches
+                           if isinstance(m, dict) and m.get("sport") == "football"]
+        return {"ok": True, "notes": notes, "matches": len(cached_matches),
+                "football_matches": 0, "cached_football_matches": len(cached_football),
+                "offline": True, "generated": False,
+                "offline_fallback": not bool(cached.get("offline_generated"))}
+
+    # Keep cached non-football sports, but do not reuse online football picks:
+    # football is regenerated from the local OpenFootball statistics above.
+    if cached.get("offline_generated"):
+        other_sports = [m for m in cached_matches
+                        if isinstance(m, dict) and m.get("sport") != "football"]
     else:
-        notes.append("Cached predictions may be stale; their original generation time is preserved.")
-    _say(progress, notes[0])
-    return {"ok": True, "notes": notes, "matches": len(matches), "offline": True}
+        online = read_json("picks.json", None)
+        if not isinstance(online, dict):
+            online = {}
+        online_matches = online.get("matches", [])
+        if not isinstance(online_matches, list):
+            online_matches = []
+        other_sports = [m for m in online_matches
+                        if isinstance(m, dict) and m.get("sport") != "football"]
+    other_sports = [{**m, "offline_fallback": True} for m in other_sports]
+    matches = generated + other_sports
+    matches.sort(key=lambda m: str(m.get("kickoff", "")))
+    data = {
+        "generated_at": now_utc().isoformat(),
+        "notes": list(dict.fromkeys(notes)),
+        "matches": matches,
+        "offline": True,
+        "offline_generated": True,
+        "offline_fallback": False,
+        "statistics_source": "OpenFootball local cache",
+    }
+    write_json(OFFLINE_PICKS_FILE, data)
+    _say(progress, f"Offline OpenFootball predictions: {len(generated)} football matches")
+    return {"ok": True, "notes": data["notes"], "matches": len(matches),
+            "football_matches": len(generated), "offline": True, "generated": True}
 
 
 def refresh(progress=None) -> dict:
     """Fetch data, run every model, save picks. Safe to call from a thread; one run at a time."""
-    if offline_enabled():
-        return _offline_refresh(progress)
     if not _refresh_lock.acquire(blocking=False):
         return {"ok": False, "notes": ["A refresh is already running"], "matches": 0}
     try:
+        if offline_enabled():
+            return _offline_refresh(progress)
         notes, matches = [], []
         sports_active = []
         if ODDS_API_KEY:
@@ -765,6 +877,9 @@ def refresh(progress=None) -> dict:
         notes = list(dict.fromkeys(notes))
         data = {"generated_at": now_utc().isoformat(), "notes": notes, "matches": matches}
         write_json("picks.json", data)
+        # Keep offline_picks.json intact. ensure_offline_predictions compares
+        # its generation time with this online cache and regenerates when the
+        # online OpenFootball import has produced newer data.
         try:                                    # snapshot the picks so results can be settled later
             import settle
             settle.log_picks(data)
@@ -777,7 +892,54 @@ def refresh(progress=None) -> dict:
 
 
 def load_picks() -> dict | None:
+    # Offline-generated predictions are separate from the online cache. Online
+    # mode always reads picks.json, so an offline refresh cannot contaminate it.
+    if offline_enabled():
+        offline_data = read_json(OFFLINE_PICKS_FILE, None)
+        if isinstance(offline_data, dict):
+            return offline_data
+        online_data = read_json("picks.json", None)
+        if isinstance(online_data, dict):
+            # Keep the existing cached-preview behavior as an explicitly
+            # labelled fallback. It is not new offline model output: a
+            # successful OpenFootball refresh replaces football in the separate
+            # offline_picks.json instead.
+            matches = online_data.get("matches", [])
+            if not isinstance(matches, list):
+                matches = []
+            matches = [{**m, "offline_fallback": True} for m in matches if isinstance(m, dict)]
+            return {**online_data, "matches": matches, "offline_fallback": True}
     return read_json("picks.json", None)
+
+
+def _json_time(value):
+    if not value:
+        return None
+    try:
+        return pd.Timestamp(value).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def ensure_offline_predictions(progress=None):
+    """Generate or refresh local model output when OpenFootball data exists.
+
+    Explicit `refresh --offline` always regenerates. Automatic CLI/Telegram
+    views generate when needed, or when an online refresh is newer than the
+    offline model output, avoiding a model fit on every status call.
+    """
+    if not offline_enabled():
+        return None
+    status = offline_status()
+    if not _has_offline_openfootball_data():
+        return None
+    if not status["offline_generated"]:
+        return refresh(progress)
+    offline_time = _json_time(status.get("offline_generated_at"))
+    online_time = _json_time(status.get("online_generated_at"))
+    if online_time is not None and (offline_time is None or online_time > offline_time):
+        return refresh(progress)
+    return None
 
 
 def offline_status() -> dict:
@@ -786,6 +948,10 @@ def offline_status() -> dict:
     matches = data.get("matches", []) if isinstance(data, dict) else []
     if not isinstance(matches, list):
         matches = []
+    online_data = read_json("picks.json", None)
+    online_matches = online_data.get("matches", []) if isinstance(online_data, dict) else []
+    if not isinstance(online_matches, list):
+        online_matches = []
     try:
         history_rows = len(load_football_history())
     except (OSError, ValueError):
@@ -798,33 +964,55 @@ def offline_status() -> dict:
         os.path.exists(path(of.cache_name(COMP_BY_KEY[key], season)))
         for key in OPENFOOTBALL_LEAGUES for season in (SEASON - 1, SEASON)
     )
+    offline_file = read_json(OFFLINE_PICKS_FILE, None) if offline_enabled() else None
+    using_offline_file = isinstance(offline_file, dict)
     return {
         "enabled": offline_enabled(),
         "cached": isinstance(data, dict),
         "cached_matches": len(matches),
+        "online_cached_matches": len(online_matches),
+        "online_football_cached": sum(m.get("sport") == "football" for m in online_matches
+                                      if isinstance(m, dict)),
+        "cached_football_matches": sum(m.get("sport") == "football" for m in matches
+                                       if isinstance(m, dict)),
         "cache_age_hours": age,
         "football_history_rows": history_rows,
         "openfootball_cache_files": of_files,
         "offline_flag_in_picks": bool(isinstance(data, dict) and data.get("offline")),
+        "offline_generated": bool(using_offline_file and isinstance(data, dict) and data.get("offline_generated")),
+        "offline_generated_at": offline_file.get("generated_at") if isinstance(offline_file, dict) else None,
+        "online_generated_at": online_data.get("generated_at") if isinstance(online_data, dict) else None,
+        "offline_fallback": bool(offline_enabled() and not using_offline_file and isinstance(data, dict)),
+        "statistics_source": data.get("statistics_source") if using_offline_file and isinstance(data, dict) else None,
     }
 
 
 def picks_age_hours() -> float | None:
     d = load_picks()
-    if not d:
+    if not isinstance(d, dict):
         return None
-    t = pd.to_datetime(d["generated_at"], utc=True)
-    return (pd.Timestamp(now_utc()) - t).total_seconds() / 3600
+    try:
+        t = pd.to_datetime(d.get("generated_at"), utc=True, errors="coerce")
+        if pd.isna(t):
+            return None
+        return (pd.Timestamp(now_utc()) - t).total_seconds() / 3600
+    except (TypeError, ValueError):
+        return None
 
 
 def upcoming_matches(sport: str | None = None, league_key: str | None = None) -> list:
     d = load_picks() or {"matches": []}
+    matches = d.get("matches", []) if isinstance(d, dict) else []
+    if not isinstance(matches, list):
+        matches = []
     out = []
     # Offline mode deliberately shows cached picks even when their kickoff has
     # passed. The UI marks them as cached/stale; online mode keeps the normal
     # upcoming-match window.
     offline = offline_enabled()
-    for m in d.get("matches", []):
+    for m in matches:
+        if not isinstance(m, dict):
+            continue
         if sport and m.get("sport") != sport:
             continue
         if league_key and str(m.get("league_key", "")).upper() != league_key.upper():

@@ -101,12 +101,16 @@ def start_refresh(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 async def need_picks(update, ctx) -> bool:
     """True if picks exist. Otherwise starts a background refresh and explains."""
-    age = engine.picks_age_hours()
     if offline_enabled():
-        if age is None:
-            await reply(update, "Offline mode: no cached predictions. Use /offline for local status, or connect once to refresh.")
+        # The first offline request can fit the model from the local
+        # OpenFootball cache; later requests reuse the generated offline file.
+        await asyncio.to_thread(engine.ensure_offline_predictions)
+        status = engine.offline_status()
+        if not status["cached_matches"]:
+            await reply(update, "Offline mode: no data-backed predictions are available. Use /offline for local status, or connect once to refresh to populate OpenFootball.")
             return False
         return True
+    age = engine.picks_age_hours()
     if age is None:
         started = start_refresh(update, ctx)
         await reply(update, "No predictions saved yet. " +
@@ -160,6 +164,11 @@ async def _football(update: Update, ctx, arg=None):
     if not await need_picks(update, ctx):
         return
     matches = engine.upcoming_matches("football", arg)
+    if not matches and offline_enabled():
+        await reply(update, "⚽ Football\n\nNo data-backed offline football predictions are available for this selection. Check the local OpenFootball cache or use /offline for details. Cached picks, when present, are stale fallback rather than new model output.")
+        return
+    if matches and offline_enabled() and engine.offline_status().get("offline_fallback"):
+        await reply(update, "⚽ Football\n\nShowing stale cached picks only; no usable local OpenFootball results were available for regeneration.")
     if arg:
         await _list_matches(update, ctx, matches, f"⚽ {arg} - best picks", limit=10)
         return
@@ -241,6 +250,7 @@ async def cmd_leagues(update: Update, ctx):
 
 
 async def cmd_offline(update: Update, ctx):
+    generation = await asyncio.to_thread(engine.ensure_offline_predictions) if offline_enabled() else None
     status = engine.offline_status()
     age = status["cache_age_hours"]
     lines = [
@@ -251,6 +261,12 @@ async def cmd_offline(update: Update, ctx):
         f"Local football history: {status['football_history_rows']} rows",
         f"OpenFootball cache files: {status['openfootball_cache_files']}",
     ]
+    if generation:
+        lines.append("Offline generation notes:\n- " + "\n- ".join(generation.get("notes", [])[:6]))
+    if status.get("statistics_source"):
+        lines.append(f"Prediction statistics: {status['statistics_source']}")
+    if status.get("offline_fallback"):
+        lines.append("Cached picks are only a stale fallback; no new football model output was generated without usable local OpenFootball results.")
     if status["enabled"] and status["cached_matches"]:
         cached = engine.upcoming_matches()
         if cached:

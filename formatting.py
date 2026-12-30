@@ -55,7 +55,10 @@ def fmt_match_brief(m: dict, n: int = 4) -> str:
     icon = SPORT_ICON.get(m["sport"], "")
     head = f"{icon} {m['home']} vs {m['away']}\n   {m['league']} · {fmt_kickoff(m['kickoff'])}"
     if offline_enabled():
-        head = "📴 OFFLINE CACHE - may be stale\n" + head
+        if m.get("offline_fallback"):
+            head = "📴 OFFLINE CACHE - stale online fallback; not regenerated\n" + head
+        else:
+            head = "📴 OFFLINE CACHE - may be stale\n" + head
     picks = top_picks(m, n)
     if not picks:
         if offline_enabled():
@@ -69,7 +72,10 @@ def fmt_match_detail(m: dict) -> str:
              f"{m['league']} · {fmt_kickoff(m['kickoff'])}",
              f"Basis: {SOURCE_TEXT.get(m['source'], m['source'])}"]
     if offline_enabled():
-        lines.insert(0, "📴 OFFLINE CACHE - may be stale; no new prices fetched")
+        if m.get("offline_fallback"):
+            lines.insert(0, "📴 OFFLINE CACHE - stale online fallback; not regenerated; no new prices fetched")
+        else:
+            lines.insert(0, "📴 OFFLINE CACHE - may be stale; no new prices fetched")
     info = m.get("info", {})
     if m["sport"] == "football":
         lines.append(f"Expected goals: {info.get('xg_home')} - {info.get('xg_away')}")

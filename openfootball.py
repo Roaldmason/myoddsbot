@@ -34,6 +34,12 @@ def cache_name(comp: dict, season: int) -> str:
     return f"openfootball/{season_label(season)}/{_file_for(comp)}"
 
 
+def has_cached_matches(comp: dict, season: int) -> bool:
+    """Return whether a nonempty season file is already available locally."""
+    payload = _read_cache(cache_name(comp, season))
+    return bool(payload and payload.get("matches"))
+
+
 def _read_cache(name: str):
     if not os.path.exists(path(name)):
         return None
@@ -193,13 +199,15 @@ def _finish(rows: list[dict], info: dict):
     return rows, info
 
 
-def load(comp: dict, season: int, force: bool = False):
+def load(comp: dict, season: int, force: bool = False, offline: bool | None = None):
     """Load one season file, using a valid local cache when appropriate.
 
     Returns (normalized_matches, info). info['error'] is fatal; warnings are
     non-fatal and are carried by sources.py into the refresh notes. Offline mode
-    never calls HTTP and never rewrites the cache.
+    never calls HTTP and never rewrites the cache. The explicit ``offline``
+    argument makes the guarantee hold for direct prediction calls too.
     """
+    offline = offline_enabled() if offline is None else offline
     key = comp["key"]
     if key not in OPENFOOTBALL_LEAGUES:
         return [], {"error": f"OpenFootball has no mapping for {key}"}
@@ -213,12 +221,12 @@ def load(comp: dict, season: int, force: bool = False):
 
     # A fresh cache avoids unnecessary downloads. In offline mode any nonempty
     # cache is usable, even if it is old; its warning makes that limitation clear.
-    if has_cache and (offline_enabled() or (not force and age is not None and age < OPENFOOTBALL_CACHE_HOURS)):
-        info.update(cache="offline" if offline_enabled() else "fresh", from_cache=True)
-        if offline_enabled():
+    if has_cache and (offline or (not force and age is not None and age < OPENFOOTBALL_CACHE_HOURS)):
+        info.update(cache="offline" if offline else "fresh", from_cache=True)
+        if offline:
             info["warning"] = f"Using cached OpenFootball data for {key} {label}; it may be stale"
         return _finish(parse_matches(cached, comp, season), info)
-    if offline_enabled():
+    if offline:
         info["error"] = f"Offline mode: no cached OpenFootball data for {key} {label}"
         return [], info
 
@@ -247,9 +255,9 @@ def load(comp: dict, season: int, force: bool = False):
     return [], info
 
 
-def results(comp: dict, season: int):
+def results(comp: dict, season: int, offline: bool | None = None):
     """Return only finished matches with two valid, non-future full-time scores."""
-    rows, info = load(comp, season)
+    rows, info = load(comp, season, offline=offline)
     today = now_utc().date().isoformat()
     finished = [r for r in rows if r["status"] == "finished"
                 and r["home_goals"] is not None and r["away_goals"] is not None
@@ -260,10 +268,10 @@ def results(comp: dict, season: int):
     return finished, info
 
 
-def fixtures(comp: dict, days_ahead: int, season: int | None = None):
+def fixtures(comp: dict, days_ahead: int, season: int | None = None, offline: bool | None = None):
     """Return upcoming, scheduled matches with a known timezone-aware kickoff."""
     season = SEASON if season is None else season
-    rows, info = load(comp, season)
+    rows, info = load(comp, season, offline=offline)
     now = now_utc()
     end = now + timedelta(days=days_ahead)
     outgoing, missing_time = [], 0
