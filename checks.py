@@ -73,6 +73,11 @@ def run_checks() -> list[tuple[str, bool, str]]:
     # ESPN tennis
     up, fin, err = src.espn_tennis("atp")
     res.append(("ESPN tennis (ATP)", not err, f"{len(up)} upcoming, {len(fin)} finished singles matches on the scoreboard" if not err else err))
+
+    # ESPN soccer is the no-key fallback for recent 2026 results.
+    soccer, soccer_err = src.espn_results_for("PL", days=1)
+    res.append(("ESPN soccer results (PL, no key)", not soccer_err,
+                f"{len(soccer)} fixtures/results returned" if not soccer_err else soccer_err))
     return res
 
 

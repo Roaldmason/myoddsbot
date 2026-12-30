@@ -53,7 +53,7 @@ BALLDONTLIE_BASE = "https://api.balldontlie.io/v1"
 ODDS_API_KEY = _env("ODDS_API_KEY")
 ODDS_API_BASE = "https://api.the-odds-api.com/v4"
 ODDS_REGIONS = _env("ODDS_REGIONS", "uk")
-ODDS_MARKETS = _env("ODDS_MARKETS", "h2h,totals")
+ODDS_MARKETS = _env("ODDS_MARKETS", "h2h,totals,btts")
 ODDS_MONTHLY_BUDGET = _env_int("ODDS_MONTHLY_BUDGET", 450)
 ODDS_CACHE_HOURS = _env_float("ODDS_CACHE_HOURS", 24)
 # bookmaker keys in order of preference, e.g. "bet365,williamhill".
@@ -121,6 +121,23 @@ DRAW_AT_MINUTES = (5, 10)
 MODEL_WEIGHT = 0.60                                      # model vs bookmaker-consensus blend
 PICKS_MAX_AGE_HOURS = _env_float("PICKS_MAX_AGE_HOURS", 6)
 FIXTURE_DAYS_AHEAD = _env_int("FIXTURE_DAYS_AHEAD", 3)
+
+# ── Accuracy machinery ────────────────────────────────────────
+# Per-market blend weights (model vs bookmaker) are learned from settled
+# predictions and stored in data/meta.json; these are the starting values.
+BLEND_DEFAULTS = {"1x2": MODEL_WEIGHT, "over25": MODEL_WEIGHT, "btts": MODEL_WEIGHT}
+TUNE_INTERVAL_HOURS = _env_float("TUNE_INTERVAL_HOURS", 168)   # re-tune the goals model weekly
+SETTLE_MIN_AGE_HOURS = _env_float("SETTLE_MIN_AGE_HOURS", 3)    # wait this long after kickoff to settle
+
+# ── Free results source: ESPN scoreboard (no key, unofficial) ─
+# Latest 2026 results/fixtures for the competitions we cover. Used by
+# `python main.py results --fetch` and as a no-key fallback.
+ESPN_SOCCER_LEAGUES = {
+    "PL": "eng.1", "PD": "esp.1", "BL1": "ger.1", "SA": "ita.1", "FL1": "fra.1",
+    "DED": "ned.1", "PPL": "por.1", "CL": "uefa.champions", "EL": "uefa.europa",
+    "UECL": "uefa.europa_conf", "UNL": "uefa.nations", "AFCON": "caf.nations",
+}
+ESPN_RESULTS_DAYS = _env_int("ESPN_RESULTS_DAYS", 4)
 
 ODDS_RANGES = (3, 10, 20, 100)
 

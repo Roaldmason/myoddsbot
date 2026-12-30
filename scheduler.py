@@ -37,6 +37,14 @@ async def _push(texts: list[str]):
 def daily_job():
     logger.info("Daily refresh starting ...")
     res = engine.refresh()
+    # Settle earlier published picks only after the latest scores have been imported.
+    # This is deliberately best-effort: a missing result must not stop the daily push.
+    try:
+        import settle
+        settled = settle.settle()
+        logger.info("Settlement: %s new, %s pending", settled["new"], settled["pending"])
+    except Exception:
+        logger.exception("settlement failed")
     matches = sorted(engine.upcoming_matches(), key=lambda m: -_best_prob(m))[:6]
     if not matches:
         logger.warning("No matches to push. Notes: %s", res["notes"])
