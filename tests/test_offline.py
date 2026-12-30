@@ -1,5 +1,5 @@
 """Offline test: fake API responses -> engine -> picks -> tickets -> Telegram handlers.
-Run from the project folder:  python tests/test_offline.py
+Run from the project folder:  a
 It never touches the internet and writes only to a temporary copy of data/."""
 import asyncio, os, shutil, sys, tempfile, types
 from datetime import timedelta
