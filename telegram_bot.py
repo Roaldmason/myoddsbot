@@ -228,13 +228,15 @@ async def cmd_leagues(update: Update, ctx):
     counts = {}
     for m in engine.upcoming_matches():
         counts[m["league_key"]] = counts.get(m["league_key"], 0) + 1
-    have = {"fd": bool(FOOTBALL_DATA_KEY), "apisports": bool(APISPORTS_KEY), "bdl": bool(BALLDONTLIE_KEY),
-            "oddsonly": bool(ODDS_API_KEY), "espn": True}
+    # OpenFootball is keyless; its local cache is available without an API key.
+    have = {"of": True, "fd": bool(FOOTBALL_DATA_KEY), "apisports": bool(APISPORTS_KEY),
+            "bdl": bool(BALLDONTLIE_KEY), "oddsonly": bool(ODDS_API_KEY), "espn": True}
     lines = ["Competitions covered:\n"]
     for c in COMPETITIONS:
         n = counts.get(c["key"], 0)
         state = "✅" if have.get(c["src"]) else "⏸ needs API key"
-        lines.append(f"{state} {c['name']} ({c['key']}) - {n} upcoming")
+        source = " · OpenFootball JSON" if c["src"] == "of" else ""
+        lines.append(f"{state} {c['name']} ({c['key']}) - {n} upcoming{source}")
     await reply(update, "\n".join(lines))
 
 
@@ -247,6 +249,7 @@ async def cmd_offline(update: Update, ctx):
         f"Cached predictions: {status['cached_matches']}" +
         (f" (age {age:.1f}h; may be stale)" if age is not None else ""),
         f"Local football history: {status['football_history_rows']} rows",
+        f"OpenFootball cache files: {status['openfootball_cache_files']}",
     ]
     if status["enabled"]:
         lines.append("Use football/odds commands to inspect the local cache. No data means no data-backed picks.")
@@ -268,8 +271,12 @@ async def cmd_status(update: Update, ctx):
         lines.append(f"Last refresh: {age:.1f}h ago - " + ", ".join(f"{k}: {v}" for k, v in by.items()))
     else:
         lines.append("No cached predictions - use /refresh online or /offline for local status")
+    of_cache = engine.offline_status()["openfootball_cache_files"]
+    lines.append(f"OpenFootball: keyless JSON; {of_cache} season files cached "
+                 "(PL, PD, BL1, SA, FL1, DED, PPL)")
     lines.append("Keys set: " + ", ".join(f"{n} {'✅' if ok else '❌'}" for n, ok in (
-        ("football-data", FOOTBALL_DATA_KEY), ("API-Football", APISPORTS_KEY), ("NBA", BALLDONTLIE_KEY), ("Odds", ODDS_API_KEY))))
+        ("football-data CL fallback", FOOTBALL_DATA_KEY), ("API-Football", APISPORTS_KEY),
+        ("NBA", BALLDONTLIE_KEY), ("Odds", ODDS_API_KEY))))
     if "odds_credits_remaining" in meta:
         lines.append(f"Odds API credits left this month: {meta['odds_credits_remaining']}")
     bt = meta.get("backtest")

@@ -106,6 +106,7 @@ def cmd_offline():
     print(f"Cached predictions: {status['cached_matches']}" +
           (f" (age {status['cache_age_hours']:.1f}h; may be stale)" if status["cache_age_hours"] is not None else ""))
     print(f"Local football history: {status['football_history_rows']} rows")
+    print(f"OpenFootball cache files: {status['openfootball_cache_files']}")
     if status["cached_matches"]:
         print("Use football/odds commands with --offline to inspect the local cache.")
     else:
