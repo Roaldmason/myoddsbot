@@ -4,7 +4,7 @@
 # ============================================================
 import pandas as pd
 
-from config import MIN_DISPLAY_ODDS, MIN_PICK_PROB
+from config import MIN_DISPLAY_ODDS, MIN_PICK_PROB, offline_enabled
 
 DISCLAIMER = ("Predictions are statistical estimates, not guarantees. "
               "Only bet what you can afford to lose. 18+.")
@@ -47,6 +47,8 @@ def fmt_pick_line(s: dict) -> str:
 def fmt_match_brief(m: dict, n: int = 4) -> str:
     icon = SPORT_ICON.get(m["sport"], "")
     head = f"{icon} {m['home']} vs {m['away']}\n   {m['league']} · {fmt_kickoff(m['kickoff'])}"
+    if offline_enabled():
+        head = "📴 OFFLINE CACHE - may be stale\n" + head
     picks = top_picks(m, n)
     if not picks:
         return head + f"\n  (no pick above {MIN_PICK_PROB:.0%} - skip this one)"
@@ -57,6 +59,8 @@ def fmt_match_detail(m: dict) -> str:
     lines = [f"{SPORT_ICON.get(m['sport'], '')} {m['home']} vs {m['away']}",
              f"{m['league']} · {fmt_kickoff(m['kickoff'])}",
              f"Basis: {SOURCE_TEXT.get(m['source'], m['source'])}"]
+    if offline_enabled():
+        lines.insert(0, "📴 OFFLINE CACHE - may be stale; no new prices fetched")
     info = m.get("info", {})
     if m["sport"] == "football":
         lines.append(f"Expected goals: {info.get('xg_home')} - {info.get('xg_away')}")
@@ -78,7 +82,7 @@ def fmt_match_detail(m: dict) -> str:
 def fmt_ticket(t: dict, idx: int = 1) -> str:
     lines = [f"🎫 Ticket {idx} - target {t['target']} odds",
              f"Total odds: {t['total_odds']:.2f}{' (partly estimated)' if t['any_est'] else ' (live prices)'}",
-             f"Chance all legs win (model): {t['hit_prob']:.1%}", ""]
+             f"Model-estimated chance (independence assumed): {t['hit_prob']:.1%}", ""]
     for i, leg in enumerate(t["legs"], 1):
         m, s = leg["match"], leg["sel"]
         lines.append(f"{i}. {m['home']} vs {m['away']}  ({m['league']}, {fmt_kickoff(m['kickoff'])})")
@@ -88,10 +92,15 @@ def fmt_ticket(t: dict, idx: int = 1) -> str:
 
 def fmt_tickets(tickets: list[dict], target: int) -> str:
     if not tickets:
+        if offline_enabled():
+            return (f"No {target}-odds ticket could be built from the local cache.\n"
+                    "Offline mode cannot invent data-backed picks. Connect once to refresh or use /offline for status.")
         return (f"No {target}-odds ticket could be built from the current matches.\n"
                 "Try /refresh, a different range, or check again closer to match day.")
     body = "\n\n".join(fmt_ticket(t, i) for i, t in enumerate(tickets, 1))
-    return f"{body}\n\n{DISCLAIMER}"
+    warning = "\n\n⚠️ Offline cached picks: odds and probabilities may be stale; no new live bookmaker prices are fetched." \
+        if offline_enabled() else ""
+    return f"{body}{warning}\n\n{DISCLAIMER}"
 
 
 def chunks(text: str, size: int = 3800) -> list[str]:

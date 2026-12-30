@@ -12,7 +12,7 @@ import pandas as pd
 import sources as src
 from config import (BALLDONTLIE_KEY, BLEND_DEFAULTS, COMPETITIONS, COMP_BY_KEY, ESPN_RESULTS_DAYS,
                     FIXTURE_DAYS_AHEAD, MODEL_WEIGHT, SEASON, TUNE_INTERVAL_HOURS, VALUE_EDGE,
-                    APISPORTS_KEY, FOOTBALL_DATA_KEY, ODDS_API_KEY)
+                    APISPORTS_KEY, FOOTBALL_DATA_KEY, ODDS_API_KEY, offline_enabled)
 from models import (market_implied_lambdas, BasketballModel, CornerModel, GoalModel, backtest_football, basketball_selections, elo_from_points,
                     elo_update, elo_win_prob, est_odds, football_probabilities, football_selections, norm_team,
                     same_player, same_team, tennis_selections, tune_goal_model)
@@ -687,8 +687,29 @@ def predict_tennis(progress, notes, sports_active):
 # ══════════════════════════════════════════════════════════════
 #  Public API
 # ══════════════════════════════════════════════════════════════
+def _offline_refresh(progress=None) -> dict:
+    """Use only local files when offline; never replace good cache with empty data."""
+    cached = load_picks()
+    if not isinstance(cached, dict):
+        cached = {"generated_at": now_utc().isoformat(), "notes": [], "matches": []}
+    # Do not write an empty/cache-marked file here. In particular, an offline
+    # run with no data must not make the next online run think fresh picks exist.
+    matches = cached.get("matches", [])
+    if not isinstance(matches, list):
+        matches = []
+    notes = ["Offline mode: provider requests are disabled; using local files only."]
+    if not matches:
+        notes.append("No cached predictions are available. Connect once to refresh, or use /offline for local status.")
+    else:
+        notes.append("Cached predictions may be stale; their original generation time is preserved.")
+    _say(progress, notes[0])
+    return {"ok": True, "notes": notes, "matches": len(matches), "offline": True}
+
+
 def refresh(progress=None) -> dict:
     """Fetch data, run every model, save picks. Safe to call from a thread; one run at a time."""
+    if offline_enabled():
+        return _offline_refresh(progress)
     if not _refresh_lock.acquire(blocking=False):
         return {"ok": False, "notes": ["A refresh is already running"], "matches": 0}
     try:
@@ -723,6 +744,30 @@ def load_picks() -> dict | None:
     return read_json("picks.json", None)
 
 
+def offline_status() -> dict:
+    """Local-only status used by both CLI and Telegram; never calls a provider."""
+    data = load_picks()
+    matches = data.get("matches", []) if isinstance(data, dict) else []
+    if not isinstance(matches, list):
+        matches = []
+    try:
+        history_rows = len(load_football_history())
+    except (OSError, ValueError):
+        history_rows = 0
+    try:
+        age = picks_age_hours()
+    except (TypeError, ValueError):
+        age = None
+    return {
+        "enabled": offline_enabled(),
+        "cached": isinstance(data, dict),
+        "cached_matches": len(matches),
+        "cache_age_hours": age,
+        "football_history_rows": history_rows,
+        "offline_flag_in_picks": bool(isinstance(data, dict) and data.get("offline")),
+    }
+
+
 def picks_age_hours() -> float | None:
     d = load_picks()
     if not d:
@@ -734,12 +779,16 @@ def picks_age_hours() -> float | None:
 def upcoming_matches(sport: str | None = None, league_key: str | None = None) -> list:
     d = load_picks() or {"matches": []}
     out = []
-    for m in d["matches"]:
-        if sport and m["sport"] != sport:
+    # Offline mode deliberately shows cached picks even when their kickoff has
+    # passed. The UI marks them as cached/stale; online mode keeps the normal
+    # upcoming-match window.
+    offline = offline_enabled()
+    for m in d.get("matches", []):
+        if sport and m.get("sport") != sport:
             continue
-        if league_key and m["league_key"].upper() != league_key.upper():
+        if league_key and str(m.get("league_key", "")).upper() != league_key.upper():
             continue
-        if _within(m["kickoff"], 30):
+        if offline or _within(m.get("kickoff"), 30):
             out.append(m)
     return out
 

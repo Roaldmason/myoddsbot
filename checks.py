@@ -4,11 +4,24 @@
 # ============================================================
 import sources as src
 from config import (APISPORTS_FOOTBALL_BASE, APISPORTS_KEY, BALLDONTLIE_BASE, BALLDONTLIE_KEY, COMP_BY_KEY,
-                    ESPN_BASE, FOOTBALL_DATA_BASE, FOOTBALL_DATA_KEY, ODDS_API_KEY, SEASON, TELEGRAM_BOT_TOKEN)
+                    ESPN_BASE, FOOTBALL_DATA_BASE, FOOTBALL_DATA_KEY, ODDS_API_KEY, SEASON, TELEGRAM_BOT_TOKEN,
+                    offline_enabled)
 from store import http_get, read_json
 
 
 def run_checks() -> list[tuple[str, bool, str]]:
+    if offline_enabled():
+        import engine
+        status = engine.offline_status()
+        age = status["cache_age_hours"]
+        cache_text = f"{status['cached_matches']} matches" + (f", age {age:.1f}h" if age is not None else "")
+        return [
+            ("Offline mode", True, "prediction-provider network requests are blocked"),
+            ("Cached predictions", status["cached"], cache_text),
+            ("Local football history", status["football_history_rows"] > 0,
+             f"{status['football_history_rows']} rows"),
+            ("Telegram", False, "Telegram polling still requires internet; use the local CLI offline"),
+        ]
     res = []
 
     # Telegram

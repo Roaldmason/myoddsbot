@@ -9,7 +9,7 @@ import time
 import schedule
 
 import engine
-from config import DAILY_RUN_TIME, TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID
+from config import DAILY_RUN_TIME, TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID, offline_enabled
 from formatting import DISCLAIMER, chunks, fmt_match_brief, fmt_tickets
 from ranges import build_tickets
 from telegram_bot import _best_prob, load_subs
@@ -45,6 +45,9 @@ def daily_job():
         logger.info("Settlement: %s new, %s pending", settled["new"], settled["pending"])
     except Exception:
         logger.exception("settlement failed")
+    if offline_enabled():
+        logger.info("Offline mode: skipping Telegram push; use the local CLI to inspect cached picks.")
+        return
     matches = sorted(engine.upcoming_matches(), key=lambda m: -_best_prob(m))[:6]
     if not matches:
         logger.warning("No matches to push. Notes: %s", res["notes"])
