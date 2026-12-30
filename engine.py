@@ -9,10 +9,11 @@ from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 
+import openfootball as of
 import sources as src
 from config import (BALLDONTLIE_KEY, BLEND_DEFAULTS, COMPETITIONS, COMP_BY_KEY, ESPN_RESULTS_DAYS,
                     FIXTURE_DAYS_AHEAD, MODEL_WEIGHT, SEASON, TUNE_INTERVAL_HOURS, VALUE_EDGE,
-                    APISPORTS_KEY, FOOTBALL_DATA_KEY, ODDS_API_KEY, offline_enabled)
+                    APISPORTS_KEY, FOOTBALL_DATA_KEY, ODDS_API_KEY, OPENFOOTBALL_LEAGUES, offline_enabled)
 from models import (market_implied_lambdas, BasketballModel, CornerModel, GoalModel, backtest_football, basketball_selections, elo_from_points,
                     elo_update, elo_win_prob, est_odds, football_probabilities, football_selections, norm_team,
                     same_player, same_team, tennis_selections, tune_goal_model)
@@ -80,6 +81,8 @@ def _espn_result_fallback(comp, hist, meta, notes, seen_err, progress):
     key = comp["key"]
     if key not in src.ESPN_SOCCER_LEAGUES:
         return hist
+    _note_once(notes, seen_err, ("espnfallback", key),
+               f"{comp['name']}: using ESPN recent-results fallback")
     cache_key = f"espn:{key}"
     if not _stale(meta, cache_key, 6):
         return hist
@@ -100,19 +103,38 @@ def update_football_results(notes, progress):
     for comp in COMPETITIONS:
         if comp["sport"] != "football":
             continue
-        has_key = ((comp["src"] == "fd" and FOOTBALL_DATA_KEY) or
+        # OpenFootball is keyless; fd and API-Football still require their keys.
+        has_key = (comp["src"] == "of" or
+                   (comp["src"] == "fd" and FOOTBALL_DATA_KEY) or
                    (comp["src"] == "apisports" and APISPORTS_KEY))
         needs_espn = not has_key
         if has_key:
             for season in (SEASON - 1, SEASON):
-                mkey = f"res:{comp['key']}:{season}"
-                if not _stale(meta, mkey, 9999 if season < SEASON else 12):
+                # Include the provider in the key: an old football-data.org
+                # timestamp must not suppress the first OpenFootball import.
+                mkey = f"res:{comp['src']}:{comp['key']}:{season}"
+                fresh = not _stale(meta, mkey, 9999 if season < SEASON else 12)
+                # Current OpenFootball data is checked on every refresh (its
+                # own cache TTL controls HTTP); prior seasons use the meta cache.
+                if fresh and (comp["src"] != "of" or season < SEASON):
                     continue
                 if (comp["src"], season) in blocked:
                     needs_espn = True
                     continue
                 _say(progress, f"Results {comp['name']} {season} ...")
-                df, err = (src.fd_results(comp, season) if comp["src"] == "fd" else src.apis_results(comp, season))
+                if comp["src"] == "of":
+                    df, err = src.of_results(comp, season)
+                    info = getattr(df, "attrs", {}).get("openfootball", {})
+                    for warning in getattr(df, "attrs", {}).get("warnings", []):
+                        _note_once(notes, seen_err, ("ofwarning", comp["key"], season), warning)
+                    if season == SEASON and src.of_is_stale(comp, season, info):
+                        needs_espn = True
+                        _note_once(notes, seen_err, ("ofstale", comp["key"]),
+                                   src.of_freshness_note(comp, season, info))
+                elif comp["src"] == "fd":
+                    df, err = src.fd_results(comp, season)
+                else:
+                    df, err = src.apis_results(comp, season)
                 if err:
                     needs_espn = True
                     if comp["src"] == "apisports" and ("plan" in err.lower() or "access" in err.lower()):
@@ -389,12 +411,16 @@ def _market_only_football(comp, events, notes_seen, matches):
 def _fallback_football(comp, sports_active, notes, seen, matches):
     """Bookmaker prices still give a full set of markets when free results data is unavailable."""
     if not ODDS_API_KEY:
-        _note_once(notes, seen, ("noodds", comp["key"]), f"{comp['name']}: no free data and no ODDS_API_KEY - skipped")
+        _note_once(notes, seen, ("noodds", comp["key"]),
+                   f"{comp['name']}: no free data and no ODDS_API_KEY - skipped")
         return
     keys = src.odds_key_for(comp, sports_active)
     if not keys:
-        _note_once(notes, seen, ("nokey", comp["key"]), f"{comp['name']}: no active bookmaker feed right now (competition may be off-season)")
+        _note_once(notes, seen, ("nokey", comp["key"]),
+                   f"{comp['name']}: Odds API fallback has no active bookmaker feed right now (competition may be off-season)")
         return
+    _note_once(notes, seen, ("oddsfallback", comp["key"]),
+               f"{comp['name']}: using Odds API market-only fallback")
     for k in keys:
         ev, oerr = src.odds_events(k)
         if oerr and oerr != "cached":
@@ -417,27 +443,37 @@ def predict_football(progress, notes, sports_active):
         if comp["sport"] != "football":
             continue
         fx, err = None, None
-        usable = (comp["src"] == "fd" and FOOTBALL_DATA_KEY) or (comp["src"] == "apisports" and APISPORTS_KEY)
+        usable = (comp["src"] == "of" or
+                  (comp["src"] == "fd" and FOOTBALL_DATA_KEY) or
+                  (comp["src"] == "apisports" and APISPORTS_KEY))
         if usable:
             _say(progress, f"Fixtures {comp['name']} ...")
-            if comp["src"] == "fd":
+            if comp["src"] == "of":
+                fx, err = src.of_fixtures(comp, days)
+            elif comp["src"] == "fd":
                 fx, err = src.fd_fixtures(comp, days)
             else:
                 fx, err = src.apis_fixtures(comp, days, SEASON)
+            for warning in getattr(fx, "attrs", {}).get("warnings", []):
+                _note_once(notes, seen_err, ("fxwarning", comp["key"]), warning)
         if err or not usable:
             if err:
-                if "plan" in err.lower() or "access" in err.lower():
+                if comp["src"] == "apisports" and ("plan" in err.lower() or "access" in err.lower()):
                     _note_once(notes, seen_err, ("fxplan", err), f"API-Football fixtures: {err}")
                 else:
                     notes.append(f"{comp['name']} fixtures: {err}")
-            if comp["src"] == "apisports":
+            if comp["src"] in ("fd", "apisports", "of"):
                 _fallback_football(comp, sports_active, notes, seen_err, matches)
             continue
         fx = fx[fx["kickoff"].map(lambda k: _within(k, days))]
         if fx.empty:
+            if comp["src"] == "of":
+                _note_once(notes, seen_err, ("ofemptyfx", comp["key"]),
+                           f"{comp['name']}: no upcoming timed OpenFootball fixtures; trying Odds API fallback")
+                _fallback_football(comp, sports_active, notes, seen_err, matches)
             continue
         model = goal_models.get(comp.get("group", "club"))
-        if model is None and comp["src"] == "apisports":
+        if model is None and comp["src"] in ("apisports", "of"):
             _fallback_football(comp, sports_active, notes, seen_err, matches)
             continue
         events = []
@@ -758,12 +794,17 @@ def offline_status() -> dict:
         age = picks_age_hours()
     except (TypeError, ValueError):
         age = None
+    of_files = sum(
+        os.path.exists(path(of.cache_name(COMP_BY_KEY[key], season)))
+        for key in OPENFOOTBALL_LEAGUES for season in (SEASON - 1, SEASON)
+    )
     return {
         "enabled": offline_enabled(),
         "cached": isinstance(data, dict),
         "cached_matches": len(matches),
         "cache_age_hours": age,
         "football_history_rows": history_rows,
+        "openfootball_cache_files": of_files,
         "offline_flag_in_picks": bool(isinstance(data, dict) and data.get("offline")),
     }
 

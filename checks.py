@@ -20,6 +20,8 @@ def run_checks() -> list[tuple[str, bool, str]]:
             ("Cached predictions", status["cached"], cache_text),
             ("Local football history", status["football_history_rows"] > 0,
              f"{status['football_history_rows']} rows"),
+            ("OpenFootball cache", status["openfootball_cache_files"] > 0,
+             f"{status['openfootball_cache_files']} season files cached"),
             ("Telegram", False, "Telegram polling still requires internet; use the local CLI offline"),
         ]
     res = []
@@ -32,13 +34,20 @@ def run_checks() -> list[tuple[str, bool, str]]:
         who = ((r.data or {}).get("result") or {}).get("username") if r.ok else None
         res.append(("Telegram token", r.ok, f"bot @{who}" if r.ok else r.error))
 
-    # football-data.org
-    if not FOOTBALL_DATA_KEY:
-        res.append(("football-data.org", False, "FOOTBALL_DATA_KEY (or API_FOOTBALL_KEY) is empty"))
-    else:
-        r = http_get(f"{FOOTBALL_DATA_BASE}/competitions/PL", headers={"X-Auth-Token": FOOTBALL_DATA_KEY},
+    # OpenFootball: keyless public JSON for the seven mapped league feeds.
+    res.extend(src.of_check())
+
+    # Champions League is not in the current football.json season directory.
+    # Keep its football-data.org fallback visible without requiring that key for
+    # the OpenFootball leagues above.
+    if COMP_BY_KEY["CL"]["src"] == "fd" and FOOTBALL_DATA_KEY:
+        r = http_get(f"{FOOTBALL_DATA_BASE}/competitions/CL", headers={"X-Auth-Token": FOOTBALL_DATA_KEY},
                      provider="fd", retries=1)
-        res.append(("football-data.org", r.ok, "key works (Premier League reachable)" if r.ok else r.error))
+        res.append(("football-data.org CL fallback", r.ok,
+                    "key works (Champions League reachable)" if r.ok else r.error))
+    elif COMP_BY_KEY["CL"]["src"] == "fd":
+        res.append(("Champions League fallback", True,
+                    "OpenFootball does not cover CL here; ESPN results fallback remains"))
 
     # API-Football
     if not APISPORTS_KEY:

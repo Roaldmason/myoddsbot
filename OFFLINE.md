@@ -36,6 +36,25 @@ The Telegram app also has `/offline` and an **Offline** button for local cache/s
 - Local history, backtest, settlement, and stored-results commands can use files already present.
 - With no `picks.json` or history, offline mode reports that no data-backed predictions are available. It deliberately does not invent picks.
 
+## OpenFootball cache
+
+OpenFootball is used for PL, PD, BL1, SA, FL1, DED, and PPL. It is a keyless
+public JSON source, not a drop-in football-data.org API. The importer stores
+season files under `data/openfootball/` and records fetch/freshness metadata in
+`data/openfootball_meta.json`; these generated files are ignored by Git.
+
+Online refreshes download a season file when its cache is older than
+`OPENFOOTBALL_CACHE_HOURS` (default 6). Offline refreshes use any nonempty local
+cache without making an HTTP request. If no cache exists, offline mode reports
+that data is unavailable rather than inventing predictions. Empty or failed
+downloads never replace a good cache.
+
+Only valid full-time scores enter `football_history.csv`. Fixtures without a
+known kickoff time are skipped and reported. Empty current-season feeds or results
+older than `OPENFOOTBALL_STALE_DAYS` (default 3) trigger a warning and the ESPN
+recent-results fallback. Champions League remains on its existing fallback because it is not in
+the current OpenFootball `football.json` season directory.
+
 ## Important limits
 
 - Telegram polling and message delivery still require internet. “Offline” here means the prediction providers are offline, not that Telegram itself works without a connection.
