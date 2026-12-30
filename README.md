@@ -9,7 +9,7 @@ python main.py refresh        # fetches data, builds all predictions (first run 
 python main.py backtest       # honest accuracy test of the football model
 python main.py bot            # starts the Telegram bot
 ```
-Other commands: `python main.py odds 10` (print a ticket), `python main.py corners` (collect corner stats),
+Other commands: `python main.py football --offline` (cached football picks), `python main.py odds 10 --offline` (cached ticket), `python main.py corners` (collect corner stats),
 `python main.py find "africa cup"` (look up API-Football league ids), `python main.py daily` (daily scheduler).
 
 ## Telegram commands         

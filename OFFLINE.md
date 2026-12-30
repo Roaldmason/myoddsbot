@@ -9,6 +9,8 @@ Linux/macOS:
 
 ```bash
 python main.py offline
+python main.py football --offline
+python main.py football PL --offline
 python main.py refresh --offline
 python main.py odds 10 --offline
 python main.py results PL --offline
@@ -33,6 +35,7 @@ The Telegram app also has `/offline` and an **Offline** button for local cache/s
 
 - The local CLI starts and reports status without contacting providers.
 - `data/picks.json`, when present, remains readable as a cached prediction set. Cached picks are labelled as potentially stale.
+- `python main.py offline` now prints up to 10 cached prediction briefs as well as status. Use `python main.py football --offline` for football-only picks or `python main.py odds 10 --offline` for tickets.
 - Local history, backtest, settlement, and stored-results commands can use files already present.
 - With no `picks.json` or history, offline mode reports that no data-backed predictions are available. It deliberately does not invent picks.
 

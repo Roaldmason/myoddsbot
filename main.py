@@ -6,7 +6,8 @@
 #    python main.py tune       pick the best goals-model hyper-parameters
 #    python main.py settle     match saved predictions to results, report ROI
 #    python main.py performance  hit-rate / log-loss / ROI per market
-#    python main.py offline      show local-only status and cached-data availability
+#    python main.py offline      show local-only status and cached predictions
+#    python main.py football [LEAGUE] --offline  show cached football predictions
 #    python main.py results [LEAGUE] [--fetch]   latest results (stored, or live from ESPN)
 #    python main.py corners    collect corner statistics (uses API-Football requests)
 #    python main.py find TEXT  search API-Football league ids, e.g. find "africa cup"
@@ -96,8 +97,18 @@ def cmd_performance():
               f"live ROI={roi} (n={s['live_n']})")
 
 
+def _print_cached_matches(matches, limit=10):
+    """Print local prediction briefs without contacting any provider."""
+    from formatting import DISCLAIMER, fmt_match_brief
+    for match in matches[:limit]:
+        print("\n" + fmt_match_brief(match))
+    if len(matches) > limit:
+        print(f"\nShowing {limit} of {len(matches)} cached matches.")
+    print("\n" + DISCLAIMER)
+
+
 def cmd_offline():
-    """Enable local-only mode for this process and show exactly what is available."""
+    """Enable local-only mode and show the predictions already stored on disk."""
     os.environ["OFFLINE_MODE"] = "1"
     import engine
     status = engine.offline_status()
@@ -108,11 +119,34 @@ def cmd_offline():
     print(f"Local football history: {status['football_history_rows']} rows")
     print(f"OpenFootball cache files: {status['openfootball_cache_files']}")
     if status["cached_matches"]:
-        print("Use football/odds commands with --offline to inspect the local cache.")
+        cached = engine.upcoming_matches()
+        print(f"\nCached prediction briefs (showing up to 10 of {len(cached)}):")
+        _print_cached_matches(cached)
+        print("Football only: python main.py football --offline")
+        print("Odds tickets: python main.py odds 10 --offline")
     else:
         print("No cached predictions. Without data, offline mode cannot make data-backed picks;")
         print("connect once to refresh, or use the local status/backtest commands.")
     print("Telegram itself still requires internet; this command does not.")
+
+
+def cmd_football():
+    """Show football picks from the local cache; never refresh providers."""
+    import engine
+    args = [a for a in sys.argv[2:] if not a.startswith("--")]
+    league = args[0].upper() if args else None
+    matches = engine.upcoming_matches("football", league)
+    if not matches:
+        if offline_enabled():
+            print("No cached football predictions. Run an online refresh once, then use --offline.")
+        else:
+            print("No upcoming football predictions. Run: python main.py refresh")
+        return
+    label = f"⚽ Football predictions ({league})" if league else "⚽ Football predictions"
+    if offline_enabled():
+        label += " - OFFLINE CACHE"
+    print(label)
+    _print_cached_matches(matches)
 
 
 def cmd_results():
@@ -183,7 +217,8 @@ def cmd_daily():
 
 
 COMMANDS = {"check": cmd_check, "refresh": cmd_refresh, "backtest": cmd_backtest, "tune": cmd_tune,
-            "settle": cmd_settle, "performance": cmd_performance, "offline": cmd_offline, "results": cmd_results,
+            "settle": cmd_settle, "performance": cmd_performance, "offline": cmd_offline,
+            "football": cmd_football, "results": cmd_results,
             "corners": cmd_corners, "find": cmd_find, "odds": cmd_odds, "bot": cmd_bot, "daily": cmd_daily}
 
 if __name__ == "__main__":
