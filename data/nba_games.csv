@@ -1526,8 +1526,295 @@ bdl21718122,2026-11-16,2026-11-17T00:30:00.000Z,Miami Heat,Houston Rockets,128.0
 bdl21718123,2026-11-16,2026-11-17T01:00:00.000Z,Minnesota Timberwolves,Portland Trail Blazers,106.0,98.0,True
 bdl21718124,2026-11-16,2026-11-17T01:00:00.000Z,New Orleans Pelicans,Golden State Warriors,115.0,94.0,True
 bdl21718125,2026-11-16,2026-11-17T02:00:00.000Z,Denver Nuggets,Phoenix Suns,105.0,117.0,True
-bdl21718126,2026-11-17,2026-11-18T00:30:00.000Z,Toronto Raptors,New York Knicks,,,False
-bdl21718127,2026-11-17,2026-11-18T01:00:00.000Z,Minnesota Timberwolves,Portland Trail Blazers,,,False
-bdl21718128,2026-11-17,2026-11-18T01:00:00.000Z,San Antonio Spurs,Detroit Pistons,,,False
-bdl21718129,2026-11-17,2026-11-18T04:00:00.000Z,Los Angeles Lakers,Charlotte Hornets,,,False
-bdl21718130,2026-11-17,2026-11-18T03:30:00.000Z,LA Clippers,Utah Jazz,,,False
+bdl21718126,2026-11-17,2026-11-18T00:30:00.000Z,Toronto Raptors,New York Knicks,102.0,111.0,True
+bdl21718127,2026-11-17,2026-11-18T01:00:00.000Z,Minnesota Timberwolves,Portland Trail Blazers,106.0,105.0,True
+bdl21718128,2026-11-17,2026-11-18T01:00:00.000Z,San Antonio Spurs,Detroit Pistons,93.0,105.0,True
+bdl21718129,2026-11-17,2026-11-18T04:00:00.000Z,Los Angeles Lakers,Charlotte Hornets,118.0,114.0,True
+bdl21718130,2026-11-17,2026-11-18T03:30:00.000Z,LA Clippers,Utah Jazz,107.0,132.0,True
+bdl21718131,2026-11-18,2026-11-19T00:00:00.000Z,Cleveland Cavaliers,Memphis Grizzlies,121.0,124.0,True
+bdl21718132,2026-11-18,2026-11-19T00:00:00.000Z,Indiana Pacers,Houston Rockets,104.0,119.0,True
+bdl21718133,2026-11-18,2026-11-19T00:00:00.000Z,Miami Heat,Milwaukee Bucks,137.0,130.0,True
+bdl21718134,2026-11-18,2026-11-19T00:00:00.000Z,Orlando Magic,Philadelphia 76ers,116.0,121.0,True
+bdl21718135,2026-11-18,2026-11-19T00:30:00.000Z,Brooklyn Nets,Chicago Bulls,107.0,137.0,True
+bdl21718136,2026-11-18,2026-11-19T00:30:00.000Z,Toronto Raptors,Washington Wizards,99.0,103.0,True
+bdl21718137,2026-11-18,2026-11-19T01:00:00.000Z,New Orleans Pelicans,Detroit Pistons,109.0,122.0,True
+bdl21718138,2026-11-18,2026-11-19T01:00:00.000Z,Oklahoma City Thunder,Atlanta Hawks,112.0,117.0,True
+bdl21718139,2026-11-18,2026-11-19T02:30:00.000Z,Denver Nuggets,Boston Celtics,105.0,101.0,True
+bdl21718140,2026-11-18,2026-11-19T01:00:00.000Z,Dallas Mavericks,Golden State Warriors,116.0,94.0,True
+bdl21718141,2026-11-18,2026-11-19T03:00:00.000Z,Los Angeles Lakers,Utah Jazz,97.0,109.0,True
+bdl21718142,2026-11-18,2026-11-19T03:00:00.000Z,Sacramento Kings,Phoenix Suns,107.0,128.0,True
+bdl21718143,2026-11-19,2026-11-20T01:00:00.000Z,Memphis Grizzlies,Golden State Warriors,126.0,98.0,True
+bdl21718144,2026-11-19,2026-11-20T01:00:00.000Z,Milwaukee Bucks,Portland Trail Blazers,114.0,124.0,True
+bdl21718145,2026-11-19,2026-11-20T01:00:00.000Z,Minnesota Timberwolves,New York Knicks,99.0,102.0,True
+bdl21718146,2026-11-19,2026-11-20T01:00:00.000Z,San Antonio Spurs,LA Clippers,124.0,112.0,True
+bdl21718147,2026-11-20,2026-11-21T00:00:00.000Z,Atlanta Hawks,Charlotte Hornets,111.0,97.0,True
+bdl21718148,2026-11-20,2026-11-21T00:30:00.000Z,Brooklyn Nets,Orlando Magic,111.0,113.0,True
+bdl21718149,2026-11-20,2026-11-21T00:30:00.000Z,Cleveland Cavaliers,Indiana Pacers,128.0,119.0,True
+bdl21718150,2026-11-20,2026-11-21T00:30:00.000Z,Detroit Pistons,Toronto Raptors,102.0,105.0,True
+bdl21718151,2026-11-20,2026-11-21T01:00:00.000Z,Chicago Bulls,Washington Wizards,94.0,98.0,True
+bdl21718152,2026-11-20,2026-11-21T01:00:00.000Z,Oklahoma City Thunder,New Orleans Pelicans,126.0,120.0,True
+bdl21718153,2026-11-20,2026-11-21T02:30:00.000Z,Utah Jazz,Phoenix Suns,101.0,111.0,True
+bdl21718154,2026-11-20,2026-11-21T03:00:00.000Z,Denver Nuggets,Houston Rockets,133.0,124.0,True
+bdl21718155,2026-11-20,2026-11-21T03:00:00.000Z,Los Angeles Lakers,Sacramento Kings,106.0,104.0,True
+bdl21718156,2026-11-21,2026-11-21T18:00:00.000Z,Philadelphia 76ers,Milwaukee Bucks,132.0,129.0,True
+bdl21718157,2026-11-21,2026-11-22T00:30:00.000Z,New York Knicks,Portland Trail Blazers,97.0,96.0,True
+bdl21718158,2026-11-21,2026-11-22T01:00:00.000Z,Dallas Mavericks,LA Clippers,110.0,100.0,True
+bdl21718159,2026-11-21,2026-11-22T01:00:00.000Z,Minnesota Timberwolves,Memphis Grizzlies,104.0,95.0,True
+bdl21718160,2026-11-21,2026-11-22T01:00:00.000Z,San Antonio Spurs,New Orleans Pelicans,114.0,91.0,True
+bdl21718161,2026-11-21,2026-11-22T03:00:00.000Z,Sacramento Kings,Boston Celtics,97.0,96.0,True
+bdl21718162,2026-11-22,2026-11-22T20:30:00.000Z,Atlanta Hawks,Detroit Pistons,107.0,97.0,True
+bdl21718163,2026-11-22,2026-11-22T23:00:00.000Z,Miami Heat,Oklahoma City Thunder,123.0,113.0,True
+bdl21718165,2026-11-22,2026-11-23T00:00:00.000Z,Washington Wizards,Orlando Magic,116.0,96.0,True
+bdl21718166,2026-11-22,2026-11-23T00:00:00.000Z,Chicago Bulls,Denver Nuggets,145.0,151.0,True
+bdl21718167,2026-11-22,2026-11-23T00:00:00.000Z,Utah Jazz,Dallas Mavericks,114.0,116.0,True
+bdl21718169,2026-11-22,2026-11-23T01:00:00.000Z,New York Knicks,Indiana Pacers,113.0,106.0,True
+bdl21718170,2026-11-22,2026-11-23T01:30:00.000Z,Golden State Warriors,Boston Celtics,88.0,87.0,True
+bdl21718171,2026-11-23,2026-11-24T00:00:00.000Z,Charlotte Hornets,Memphis Grizzlies,111.0,117.0,True
+bdl21718172,2026-11-23,2026-11-24T00:00:00.000Z,Philadelphia 76ers,Portland Trail Blazers,111.0,128.0,True
+bdl21718173,2026-11-23,2026-11-24T00:30:00.000Z,Indiana Pacers,Oklahoma City Thunder,125.0,120.0,True
+bdl21718174,2026-11-23,2026-11-24T00:30:00.000Z,Toronto Raptors,Milwaukee Bucks,111.0,116.0,True
+bdl21718175,2026-11-23,2026-11-24T00:30:00.000Z,Minnesota Timberwolves,Brooklyn Nets,142.0,116.0,True
+bdl21718176,2026-11-23,2026-11-24T01:00:00.000Z,Chicago Bulls,Cleveland Cavaliers,122.0,108.0,True
+bdl21718177,2026-11-23,2026-11-24T01:00:00.000Z,New Orleans Pelicans,Phoenix Suns,119.0,123.0,True
+bdl21718178,2026-11-23,2026-11-24T01:30:00.000Z,Houston Rockets,LA Clippers,116.0,104.0,True
+bdl21718179,2026-11-23,2026-11-24T03:00:00.000Z,Los Angeles Lakers,Utah Jazz,109.0,94.0,True
+bdl21718180,2026-11-23,2026-11-24T03:00:00.000Z,Sacramento Kings,San Antonio Spurs,107.0,123.0,True
+bdl21718181,2026-11-24,2026-11-25T00:00:00.000Z,Orlando Magic,Detroit Pistons,86.0,104.0,True
+bdl21718182,2026-11-24,2026-11-25T01:00:00.000Z,Washington Wizards,Boston Celtics,116.0,131.0,True
+bdl21718183,2026-11-24,2026-11-25T03:00:00.000Z,Denver Nuggets,Dallas Mavericks,101.0,120.0,True
+bdl21718184,2026-11-25,2026-11-25T22:00:00.000Z,Philadelphia 76ers,Miami Heat,111.0,104.0,True
+bdl21718185,2026-11-25,2026-11-26T00:00:00.000Z,Charlotte Hornets,Chicago Bulls,105.0,107.0,True
+bdl21718186,2026-11-25,2026-11-26T00:30:00.000Z,New York Knicks,Cleveland Cavaliers,121.0,102.0,True
+bdl21718187,2026-11-25,2026-11-26T00:30:00.000Z,Oklahoma City Thunder,Minnesota Timberwolves,106.0,113.0,True
+bdl21718188,2026-11-25,2026-11-26T01:00:00.000Z,Memphis Grizzlies,LA Clippers,115.0,97.0,True
+bdl21718189,2026-11-25,2026-11-26T01:00:00.000Z,Milwaukee Bucks,Brooklyn Nets,97.0,104.0,True
+bdl21718190,2026-11-25,2026-11-26T01:30:00.000Z,Houston Rockets,Phoenix Suns,116.0,104.0,True
+bdl21718191,2026-11-25,2026-11-26T03:00:00.000Z,Golden State Warriors,Sacramento Kings,129.0,110.0,True
+bdl21718192,2026-11-25,2026-11-26T03:00:00.000Z,Portland Trail Blazers,San Antonio Spurs,116.0,111.0,True
+bdl21718193,2026-11-27,2026-11-28T00:00:00.000Z,New York Knicks,Miami Heat,105.0,108.0,True
+bdl21718194,2026-11-27,2026-11-28T00:30:00.000Z,Detroit Pistons,Milwaukee Bucks,113.0,98.0,True
+bdl21718195,2026-11-27,2026-11-28T00:30:00.000Z,Indiana Pacers,Philadelphia 76ers,87.0,111.0,True
+bdl21718196,2026-11-27,2026-11-28T00:30:00.000Z,Toronto Raptors,Brooklyn Nets,124.0,100.0,True
+bdl21718197,2026-11-27,2026-11-28T01:00:00.000Z,Boston Celtics,Atlanta Hawks,86.0,87.0,True
+bdl21718198,2026-11-27,2026-11-28T01:30:00.000Z,Minnesota Timberwolves,Memphis Grizzlies,109.0,114.0,True
+bdl21718199,2026-11-27,2026-11-28T02:00:00.000Z,Phoenix Suns,Dallas Mavericks,109.0,113.0,True
+bdl21718200,2026-11-27,2026-11-28T02:30:00.000Z,San Antonio Spurs,Los Angeles Lakers,99.0,96.0,True
+bdl21718201,2026-11-27,2026-11-28T02:30:00.000Z,Utah Jazz,Denver Nuggets,107.0,120.0,True
+bdl21718202,2026-11-27,2026-11-28T02:30:00.000Z,LA Clippers,New Orleans Pelicans,104.0,105.0,True
+bdl21718203,2026-11-27,2026-11-28T02:30:00.000Z,Portland Trail Blazers,Golden State Warriors,116.0,94.0,True
+bdl21718204,2026-11-28,2026-11-28T22:00:00.000Z,Washington Wizards,Orlando Magic,91.0,116.0,True
+bdl21718205,2026-11-28,2026-11-28T23:00:00.000Z,Charlotte Hornets,Brooklyn Nets,116.0,118.0,True
+bdl21718206,2026-11-28,2026-11-29T01:00:00.000Z,Chicago Bulls,Indiana Pacers,108.0,107.0,True
+bdl21718207,2026-11-28,2026-11-29T01:00:00.000Z,Milwaukee Bucks,Oklahoma City Thunder,119.0,111.0,True
+bdl21718208,2026-11-28,2026-11-29T01:30:00.000Z,Houston Rockets,Philadelphia 76ers,131.0,93.0,True
+bdl21718209,2026-11-29,2026-11-29T21:00:00.000Z,Memphis Grizzlies,Los Angeles Lakers,95.0,103.0,True
+bdl21718210,2026-11-29,2026-11-29T21:00:00.000Z,San Antonio Spurs,Boston Celtics,126.0,105.0,True
+bdl21718211,2026-11-29,2026-11-29T22:00:00.000Z,Utah Jazz,Phoenix Suns,112.0,105.0,True
+bdl21718212,2026-11-29,2026-11-29T20:30:00.000Z,Cleveland Cavaliers,Miami Heat,119.0,124.0,True
+bdl21718213,2026-11-29,2026-11-29T23:00:00.000Z,Detroit Pistons,Orlando Magic,101.0,108.0,True
+bdl21718214,2026-11-29,2026-11-29T23:00:00.000Z,New York Knicks,Atlanta Hawks,108.0,132.0,True
+bdl21718215,2026-11-29,2026-11-29T23:00:00.000Z,Toronto Raptors,Denver Nuggets,118.0,105.0,True
+bdl21718216,2026-11-29,2026-11-29T23:00:00.000Z,Portland Trail Blazers,New Orleans Pelicans,112.0,109.0,True
+bdl21718217,2026-11-29,2026-11-30T01:30:00.000Z,Golden State Warriors,LA Clippers,105.0,103.0,True
+bdl21718218,2026-11-29,2026-11-30T02:00:00.000Z,Sacramento Kings,Minnesota Timberwolves,98.0,116.0,True
+bdl21718219,2026-11-30,2026-12-01T00:00:00.000Z,Charlotte Hornets,Washington Wizards,115.0,103.0,True
+bdl21718220,2026-11-30,2026-12-01T00:00:00.000Z,Detroit Pistons,Denver Nuggets,112.0,99.0,True
+bdl21718221,2026-11-30,2026-12-01T00:30:00.000Z,Brooklyn Nets,Oklahoma City Thunder,101.0,109.0,True
+bdl21718222,2026-11-30,2026-12-01T00:30:00.000Z,Houston Rockets,Los Angeles Lakers,110.0,105.0,True
+bdl21718223,2026-11-30,2026-12-01T01:00:00.000Z,Dallas Mavericks,Boston Celtics,101.0,125.0,True
+bdl21718224,2026-11-30,2026-12-01T01:00:00.000Z,Milwaukee Bucks,San Antonio Spurs,132.0,125.0,True
+bdl21718225,2026-11-30,2026-12-01T03:00:00.000Z,Sacramento Kings,New Orleans Pelicans,105.0,113.0,True
+bdl21718226,2026-12-01,2026-12-02T00:00:00.000Z,Cleveland Cavaliers,Indiana Pacers,107.0,124.0,True
+bdl21718227,2026-12-01,2026-12-02T00:00:00.000Z,Philadelphia 76ers,Memphis Grizzlies,103.0,97.0,True
+bdl21718228,2026-12-01,2026-12-02T00:30:00.000Z,Miami Heat,Atlanta Hawks,105.0,100.0,True
+bdl21718229,2026-12-01,2026-12-02T01:00:00.000Z,Chicago Bulls,New York Knicks,123.0,117.0,True
+bdl21718230,2026-12-01,2026-12-02T01:30:00.000Z,Houston Rockets,Toronto Raptors,119.0,114.0,True
+bdl21718231,2026-12-01,2026-12-02T02:00:00.000Z,Phoenix Suns,LA Clippers,94.0,104.0,True
+bdl21718232,2026-12-01,2026-12-02T04:00:00.000Z,Portland Trail Blazers,Minnesota Timberwolves,104.0,113.0,True
+bdl21718233,2026-12-01,2026-12-02T03:00:00.000Z,Golden State Warriors,Utah Jazz,110.0,114.0,True
+bdl21718234,2026-12-02,2026-12-03T00:00:00.000Z,Detroit Pistons,Memphis Grizzlies,97.0,89.0,True
+bdl21718235,2026-12-02,2026-12-03T00:00:00.000Z,Philadelphia 76ers,Denver Nuggets,119.0,103.0,True
+bdl21718236,2026-12-02,2026-12-03T00:30:00.000Z,Boston Celtics,Charlotte Hornets,105.0,99.0,True
+bdl21718237,2026-12-02,2026-12-03T01:00:00.000Z,Dallas Mavericks,Orlando Magic,96.0,104.0,True
+bdl21718238,2026-12-02,2026-12-03T01:00:00.000Z,Milwaukee Bucks,New York Knicks,114.0,103.0,True
+bdl21718240,2026-12-02,2026-12-03T01:00:00.000Z,New Orleans Pelicans,Los Angeles Lakers,123.0,129.0,True
+bdl21718241,2026-12-02,2026-12-03T01:00:00.000Z,Oklahoma City Thunder,Brooklyn Nets,111.0,119.0,True
+bdl21718242,2026-12-02,2026-12-03T02:00:00.000Z,Phoenix Suns,Sacramento Kings,116.0,101.0,True
+bdl21718243,2026-12-02,2026-12-03T03:30:00.000Z,LA Clippers,Minnesota Timberwolves,122.0,124.0,True
+bdl21718244,2026-12-02,2026-12-03T01:00:00.000Z,Atlanta Hawks,Indiana Pacers,119.0,127.0,True
+bdl21718247,2026-12-02,2026-12-03T01:00:00.000Z,San Antonio Spurs,Toronto Raptors,120.0,109.0,True
+bdl21718245,2026-12-03,2026-12-04T00:30:00.000Z,Miami Heat,Washington Wizards,125.0,121.0,True
+bdl21718246,2026-12-03,2026-12-04T01:00:00.000Z,Chicago Bulls,Cleveland Cavaliers,104.0,116.0,True
+bdl21718248,2026-12-03,2026-12-04T03:00:00.000Z,Portland Trail Blazers,Utah Jazz,118.0,109.0,True
+bdl24974479,2026-12-04,2026-12-05T00:00:00.000Z,Atlanta Hawks,Philadelphia 76ers,107.0,98.0,True
+bdl24974480,2026-12-04,2026-12-05T02:30:00.000Z,Dallas Mavericks,San Antonio Spurs,122.0,129.0,True
+bdl24974481,2026-12-05,2026-12-06T00:30:00.000Z,Detroit Pistons,Boston Celtics,103.0,117.0,True
+bdl24974482,2026-12-05,2026-12-06T03:00:00.000Z,Portland Trail Blazers,Memphis Grizzlies,88.0,102.0,True
+bdl24975406,2026-12-06,2026-12-06T20:30:00.000Z,Houston Rockets,Phoenix Suns,121.0,110.0,True
+bdl24975407,2026-12-06,2026-12-06T22:00:00.000Z,Utah Jazz,Milwaukee Bucks,136.0,109.0,True
+bdl24975408,2026-12-06,2026-12-06T23:00:00.000Z,Cleveland Cavaliers,Orlando Magic,105.0,118.0,True
+bdl24975409,2026-12-06,2026-12-06T23:00:00.000Z,New York Knicks,Washington Wizards,112.0,115.0,True
+bdl24975410,2026-12-06,2026-12-07T00:00:00.000Z,Minnesota Timberwolves,LA Clippers,105.0,104.0,True
+bdl24975411,2026-12-06,2026-12-07T00:00:00.000Z,Oklahoma City Thunder,Los Angeles Lakers,113.0,117.0,True
+bdl24975412,2026-12-06,2026-12-07T02:00:00.000Z,Denver Nuggets,Sacramento Kings,115.0,102.0,True
+bdl24975413,2026-12-07,2026-12-08T00:00:00.000Z,Indiana Pacers,Miami Heat,138.0,110.0,True
+bdl24975414,2026-12-07,2026-12-08T00:30:00.000Z,Toronto Raptors,Charlotte Hornets,117.0,111.0,True
+bdl24975415,2026-12-07,2026-12-08T01:00:00.000Z,Chicago Bulls,Brooklyn Nets,91.0,118.0,True
+bdl24975416,2026-12-07,2026-12-08T01:00:00.000Z,New Orleans Pelicans,Golden State Warriors,119.0,120.0,True
+bdl25173183,2026-12-08,2026-12-09T00:00:00.000Z,Atlanta Hawks,Boston Celtics,97.0,111.0,True
+bdl25175305,2026-12-08,2026-12-09T02:30:00.000Z,Memphis Grizzlies,San Antonio Spurs,91.0,109.0,True
+bdl24975417,2026-12-10,2026-12-11T00:00:00.000Z,Charlotte Hornets,New York Knicks,103.0,114.0,True
+bdl24975418,2026-12-10,2026-12-11T00:00:00.000Z,Orlando Magic,Chicago Bulls,101.0,106.0,True
+bdl24975419,2026-12-10,2026-12-11T00:00:00.000Z,Washington Wizards,Indiana Pacers,106.0,105.0,True
+bdl24975420,2026-12-10,2026-12-11T00:30:00.000Z,Brooklyn Nets,New Orleans Pelicans,121.0,116.0,True
+bdl24975421,2026-12-10,2026-12-11T00:30:00.000Z,Miami Heat,Cleveland Cavaliers,139.0,89.0,True
+bdl24975422,2026-12-10,2026-12-11T01:00:00.000Z,Milwaukee Bucks,Toronto Raptors,119.0,130.0,True
+bdl24975423,2026-12-10,2026-12-11T02:00:00.000Z,Phoenix Suns,Oklahoma City Thunder,104.0,123.0,True
+bdl24975424,2026-12-10,2026-12-11T03:00:00.000Z,Golden State Warriors,Denver Nuggets,142.0,117.0,True
+bdl24975425,2026-12-10,2026-12-11T03:00:00.000Z,Los Angeles Lakers,Utah Jazz,119.0,120.0,True
+bdl24975426,2026-12-10,2026-12-11T03:00:00.000Z,Sacramento Kings,Minnesota Timberwolves,109.0,106.0,True
+bdl24975427,2026-12-10,2026-12-11T03:30:00.000Z,LA Clippers,Houston Rockets,113.0,127.0,True
+bdl25173195,2026-12-10,2026-12-11T00:00:00.000Z,Philadelphia 76ers,Detroit Pistons,93.0,110.0,True
+bdl25175318,2026-12-10,2026-12-11T01:00:00.000Z,Dallas Mavericks,Portland Trail Blazers,129.0,95.0,True
+bdl25248214,2026-12-11,2026-12-12T01:00:00.000Z,Boston Celtics,San Antonio Spurs,94.0,84.0,True
+bdl21718250,2026-12-12,2026-12-12T22:00:00.000Z,Memphis Grizzlies,Milwaukee Bucks,136.0,103.0,True
+bdl21718251,2026-12-12,2026-12-13T00:00:00.000Z,Washington Wizards,Charlotte Hornets,90.0,96.0,True
+bdl21718252,2026-12-12,2026-12-13T00:30:00.000Z,Philadelphia 76ers,Orlando Magic,100.0,118.0,True
+bdl21718253,2026-12-12,2026-12-13T01:00:00.000Z,Cleveland Cavaliers,Golden State Warriors,106.0,116.0,True
+bdl21718254,2026-12-12,2026-12-13T01:30:00.000Z,Miami Heat,New York Knicks,104.0,98.0,True
+bdl21718255,2026-12-12,2026-12-13T02:00:00.000Z,Phoenix Suns,Minnesota Timberwolves,119.0,131.0,True
+bdl21718256,2026-12-12,2026-12-13T02:30:00.000Z,Utah Jazz,Denver Nuggets,123.0,137.0,True
+bdl21718257,2026-12-12,2026-12-13T03:00:00.000Z,Portland Trail Blazers,Atlanta Hawks,114.0,121.0,True
+bdl21718258,2026-12-13,2026-12-13T20:00:00.000Z,Brooklyn Nets,Boston Celtics,105.0,115.0,True
+bdl21718259,2026-12-13,2026-12-13T20:30:00.000Z,Oklahoma City Thunder,Toronto Raptors,116.0,110.0,True
+bdl21718260,2026-12-13,2026-12-13T22:00:00.000Z,Indiana Pacers,Detroit Pistons,122.0,108.0,True
+bdl21718261,2026-12-13,2026-12-13T23:00:00.000Z,Chicago Bulls,Houston Rockets,115.0,107.0,True
+bdl21718262,2026-12-13,2026-12-14T00:00:00.000Z,San Antonio Spurs,LA Clippers,111.0,106.0,True
+bdl21718263,2026-12-13,2026-12-14T02:00:00.000Z,Sacramento Kings,New Orleans Pelicans,110.0,122.0,True
+bdl21718264,2026-12-14,2026-12-15T00:00:00.000Z,Charlotte Hornets,Toronto Raptors,110.0,99.0,True
+bdl21718265,2026-12-14,2026-12-15T00:00:00.000Z,Detroit Pistons,Brooklyn Nets,106.0,108.0,True
+bdl21718266,2026-12-14,2026-12-15T00:00:00.000Z,Orlando Magic,Philadelphia 76ers,133.0,101.0,True
+bdl21718267,2026-12-14,2026-12-15T00:30:00.000Z,Boston Celtics,Washington Wizards,134.0,103.0,True
+bdl21718268,2026-12-14,2026-12-15T01:00:00.000Z,Chicago Bulls,Miami Heat,120.0,125.0,True
+bdl21718269,2026-12-14,2026-12-15T01:00:00.000Z,Dallas Mavericks,Milwaukee Bucks,119.0,104.0,True
+bdl21718270,2026-12-14,2026-12-15T01:00:00.000Z,Memphis Grizzlies,Golden State Warriors,135.0,129.0,True
+bdl21718271,2026-12-14,2026-12-15T01:30:00.000Z,Houston Rockets,New York Knicks,107.0,113.0,True
+bdl21718272,2026-12-14,2026-12-15T02:00:00.000Z,Phoenix Suns,Atlanta Hawks,124.0,106.0,True
+bdl21718273,2026-12-14,2026-12-15T02:00:00.000Z,Utah Jazz,Minnesota Timberwolves,115.0,119.0,True
+bdl21718274,2026-12-14,2026-12-15T03:00:00.000Z,Los Angeles Lakers,New Orleans Pelicans,111.0,103.0,True
+bdl21718275,2026-12-15,2026-12-16T01:00:00.000Z,Cleveland Cavaliers,San Antonio Spurs,113.0,117.0,True
+bdl21718276,2026-12-15,2026-12-16T04:00:00.000Z,Portland Trail Blazers,Denver Nuggets,111.0,120.0,True
+bdl21718277,2026-12-16,2026-12-17T00:00:00.000Z,Boston Celtics,Washington Wizards,119.0,114.0,True
+bdl21718278,2026-12-16,2026-12-17T00:00:00.000Z,Charlotte Hornets,LA Clippers,109.0,86.0,True
+bdl21718279,2026-12-16,2026-12-17T00:00:00.000Z,Detroit Pistons,Phoenix Suns,108.0,120.0,True
+bdl21718280,2026-12-16,2026-12-17T00:00:00.000Z,Indiana Pacers,Golden State Warriors,129.0,106.0,True
+bdl21718281,2026-12-16,2026-12-17T00:00:00.000Z,Orlando Magic,Cleveland Cavaliers,112.0,130.0,True
+bdl21718282,2026-12-16,2026-12-17T00:30:00.000Z,Brooklyn Nets,Dallas Mavericks,118.0,124.0,True
+bdl21718283,2026-12-16,2026-12-17T00:30:00.000Z,Toronto Raptors,San Antonio Spurs,93.0,106.0,True
+bdl21718284,2026-12-16,2026-12-17T01:00:00.000Z,Chicago Bulls,Utah Jazz,131.0,96.0,True
+bdl21718285,2026-12-16,2026-12-17T01:00:00.000Z,Memphis Grizzlies,Miami Heat,113.0,106.0,True
+bdl21718286,2026-12-16,2026-12-17T01:00:00.000Z,New Orleans Pelicans,New York Knicks,113.0,114.0,True
+bdl21718288,2026-12-16,2026-12-17T01:00:00.000Z,Oklahoma City Thunder,Sacramento Kings,113.0,102.0,True
+bdl21718289,2026-12-16,2026-12-17T01:30:00.000Z,Houston Rockets,Milwaukee Bucks,122.0,111.0,True
+bdl21718290,2026-12-16,2026-12-17T02:30:00.000Z,Minnesota Timberwolves,Los Angeles Lakers,118.0,121.0,True
+bdl21718291,2026-12-17,2026-12-18T00:00:00.000Z,Indiana Pacers,Portland Trail Blazers,100.0,108.0,True
+bdl21718292,2026-12-17,2026-12-18T00:00:00.000Z,Philadelphia 76ers,Dallas Mavericks,111.0,108.0,True
+bdl21718293,2026-12-17,2026-12-18T02:00:00.000Z,Denver Nuggets,Atlanta Hawks,115.0,122.0,True
+bdl21718294,2026-12-18,2026-12-19T00:00:00.000Z,Charlotte Hornets,Oklahoma City Thunder,121.0,109.0,True
+bdl21718295,2026-12-18,2026-12-19T01:00:00.000Z,Miami Heat,LA Clippers,117.0,106.0,True
+bdl21718296,2026-12-18,2026-12-19T00:00:00.000Z,Washington Wizards,New York Knicks,108.0,105.0,True
+bdl21718297,2026-12-18,2026-12-19T00:30:00.000Z,Boston Celtics,Utah Jazz,144.0,129.0,True
+bdl21718299,2026-12-18,2026-12-19T00:30:00.000Z,Brooklyn Nets,Orlando Magic,97.0,101.0,True
+bdl21718300,2026-12-18,2026-12-19T00:30:00.000Z,Detroit Pistons,Cleveland Cavaliers,118.0,109.0,True
+bdl21718301,2026-12-18,2026-12-19T00:00:00.000Z,Toronto Raptors,Golden State Warriors,115.0,112.0,True
+bdl21718302,2026-12-18,2026-12-19T01:00:00.000Z,Memphis Grizzlies,Houston Rockets,104.0,131.0,True
+bdl21718303,2026-12-18,2026-12-19T01:00:00.000Z,Milwaukee Bucks,Phoenix Suns,113.0,119.0,True
+bdl21718304,2026-12-18,2026-12-19T01:00:00.000Z,Minnesota Timberwolves,Los Angeles Lakers,116.0,131.0,True
+bdl21718305,2026-12-18,2026-12-19T01:00:00.000Z,New Orleans Pelicans,Sacramento Kings,112.0,123.0,True
+bdl21718306,2026-12-18,2026-12-19T01:00:00.000Z,San Antonio Spurs,Chicago Bulls,107.0,111.0,True
+bdl21718307,2026-12-19,2026-12-19T23:00:00.000Z,Charlotte Hornets,Portland Trail Blazers,108.0,119.0,True
+bdl21718308,2026-12-19,2026-12-20T00:00:00.000Z,Atlanta Hawks,Orlando Magic,99.0,91.0,True
+bdl21718309,2026-12-19,2026-12-20T01:00:00.000Z,Dallas Mavericks,Chicago Bulls,128.0,107.0,True
+bdl21718310,2026-12-19,2026-12-20T02:00:00.000Z,Denver Nuggets,Los Angeles Lakers,106.0,114.0,True
+bdl21718311,2026-12-20,2026-12-20T20:00:00.000Z,Brooklyn Nets,Washington Wizards,105.0,102.0,True
+bdl21718312,2026-12-20,2026-12-20T20:30:00.000Z,Toronto Raptors,Houston Rockets,108.0,106.0,True
+bdl21718313,2026-12-20,2026-12-20T21:00:00.000Z,Memphis Grizzlies,Phoenix Suns,96.0,105.0,True
+bdl21718314,2026-12-20,2026-12-20T23:00:00.000Z,Cleveland Cavaliers,Utah Jazz,119.0,115.0,True
+bdl21718315,2026-12-20,2026-12-20T23:00:00.000Z,Miami Heat,Sacramento Kings,119.0,107.0,True
+bdl21718316,2026-12-20,2026-12-21T00:00:00.000Z,Atlanta Hawks,Oklahoma City Thunder,110.0,120.0,True
+bdl21718317,2026-12-20,2026-12-21T00:00:00.000Z,New Orleans Pelicans,San Antonio Spurs,96.0,109.0,True
+bdl21718318,2026-12-20,2026-12-21T01:00:00.000Z,Boston Celtics,Detroit Pistons,118.0,115.0,True
+bdl21718319,2026-12-20,2026-12-21T01:00:00.000Z,Milwaukee Bucks,Golden State Warriors,101.0,116.0,True
+bdl21718320,2026-12-20,2026-12-21T03:00:00.000Z,LA Clippers,Indiana Pacers,124.0,132.0,True
+bdl21718321,2026-12-21,2026-12-22T00:00:00.000Z,Charlotte Hornets,Philadelphia 76ers,107.0,96.0,True
+bdl21718322,2026-12-21,2026-12-22T00:00:00.000Z,Cleveland Cavaliers,New York Knicks,107.0,100.0,True
+bdl21718324,2026-12-21,2026-12-22T00:00:00.000Z,Orlando Magic,Sacramento Kings,136.0,103.0,True
+bdl21718325,2026-12-21,2026-12-22T00:30:00.000Z,Brooklyn Nets,Portland Trail Blazers,112.0,95.0,True
+bdl21718326,2026-12-21,2026-12-22T00:30:00.000Z,Miami Heat,Chicago Bulls,128.0,122.0,True
+bdl21718327,2026-12-21,2026-12-22T01:00:00.000Z,Minnesota Timberwolves,Phoenix Suns,113.0,119.0,True
+bdl21718328,2026-12-21,2026-12-22T01:00:00.000Z,New Orleans Pelicans,Memphis Grizzlies,90.0,102.0,True
+bdl21718329,2026-12-21,2026-12-22T01:00:00.000Z,San Antonio Spurs,Milwaukee Bucks,118.0,103.0,True
+bdl21718330,2026-12-21,2026-12-22T03:00:00.000Z,Los Angeles Lakers,Indiana Pacers,109.0,108.0,True
+bdl21718331,2026-12-21,2026-12-22T03:30:00.000Z,LA Clippers,Denver Nuggets,88.0,126.0,True
+bdl21718332,2026-12-22,2026-12-23T00:00:00.000Z,Washington Wizards,Toronto Raptors,109.0,102.0,True
+bdl21718333,2026-12-22,2026-12-23T01:00:00.000Z,Oklahoma City Thunder,Detroit Pistons,117.0,127.0,True
+bdl21718334,2026-12-22,2026-12-23T03:30:00.000Z,Golden State Warriors,Dallas Mavericks,118.0,128.0,True
+bdl21718335,2026-12-23,2026-12-24T00:00:00.000Z,Atlanta Hawks,Detroit Pistons,129.0,102.0,True
+bdl21718336,2026-12-23,2026-12-24T00:00:00.000Z,Orlando Magic,Charlotte Hornets,114.0,129.0,True
+bdl21718337,2026-12-23,2026-12-24T00:00:00.000Z,Washington Wizards,Cleveland Cavaliers,112.0,125.0,True
+bdl21718338,2026-12-23,2026-12-24T00:30:00.000Z,Boston Celtics,Portland Trail Blazers,107.0,104.0,True
+bdl21718339,2026-12-23,2026-12-24T00:30:00.000Z,Brooklyn Nets,San Antonio Spurs,90.0,94.0,True
+bdl21718340,2026-12-23,2026-12-24T00:30:00.000Z,Miami Heat,Chicago Bulls,110.0,143.0,True
+bdl21718341,2026-12-23,2026-12-24T00:30:00.000Z,New York Knicks,Utah Jazz,114.0,127.0,True
+bdl21718342,2026-12-23,2026-12-24T00:30:00.000Z,Philadelphia 76ers,Houston Rockets,97.0,124.0,True
+bdl21718343,2026-12-23,2026-12-24T01:00:00.000Z,Memphis Grizzlies,Toronto Raptors,141.0,104.0,True
+bdl21718344,2026-12-23,2026-12-24T01:00:00.000Z,Milwaukee Bucks,Minnesota Timberwolves,96.0,104.0,True
+bdl21718345,2026-12-23,2026-12-24T01:00:00.000Z,New Orleans Pelicans,Oklahoma City Thunder,98.0,108.0,True
+bdl21718346,2026-12-23,2026-12-24T02:00:00.000Z,Phoenix Suns,Indiana Pacers,82.0,111.0,True
+bdl21718347,2026-12-23,2026-12-24T03:00:00.000Z,Los Angeles Lakers,Denver Nuggets,110.0,132.0,True
+bdl21718348,2026-12-23,2026-12-24T03:00:00.000Z,Sacramento Kings,Dallas Mavericks,111.0,117.0,True
+bdl21718349,2026-12-23,2026-12-24T03:30:00.000Z,LA Clippers,Golden State Warriors,114.0,109.0,True
+bdl21717864,2026-12-25,2026-12-25T17:00:00.000Z,New York Knicks,San Antonio Spurs,91.0,93.0,True
+bdl21717865,2026-12-25,2026-12-25T19:30:00.000Z,Boston Celtics,Miami Heat,131.0,85.0,True
+bdl21717866,2026-12-25,2026-12-25T22:00:00.000Z,Los Angeles Lakers,Philadelphia 76ers,104.0,126.0,True
+bdl21717867,2026-12-25,2026-12-26T01:00:00.000Z,Minnesota Timberwolves,Oklahoma City Thunder,107.0,114.0,True
+bdl21717868,2026-12-25,2026-12-26T03:30:00.000Z,Golden State Warriors,Denver Nuggets,108.0,116.0,True
+bdl21718355,2026-12-26,2026-12-26T18:00:00.000Z,Washington Wizards,Portland Trail Blazers,123.0,113.0,True
+bdl21718356,2026-12-26,2026-12-26T20:30:00.000Z,Atlanta Hawks,Charlotte Hornets,107.0,111.0,True
+bdl21718357,2026-12-26,2026-12-26T22:00:00.000Z,Utah Jazz,Indiana Pacers,114.0,118.0,True
+bdl21718358,2026-12-26,2026-12-26T23:00:00.000Z,Brooklyn Nets,New Orleans Pelicans,113.0,110.0,True
+bdl21718359,2026-12-26,2026-12-27T00:00:00.000Z,Orlando Magic,Toronto Raptors,94.0,84.0,True
+bdl21718361,2026-12-26,2026-12-27T01:00:00.000Z,Chicago Bulls,Detroit Pistons,106.0,115.0,True
+bdl21718362,2026-12-26,2026-12-27T01:00:00.000Z,Dallas Mavericks,Phoenix Suns,117.0,109.0,True
+bdl21718363,2026-12-26,2026-12-27T03:30:00.000Z,LA Clippers,Memphis Grizzlies,100.0,122.0,True
+bdl21718364,2026-12-27,2026-12-27T20:30:00.000Z,Houston Rockets,Oklahoma City Thunder,102.0,119.0,True
+bdl21718365,2026-12-27,2026-12-27T23:00:00.000Z,Cleveland Cavaliers,Washington Wizards,123.0,104.0,True
+bdl21718366,2026-12-27,2026-12-27T23:00:00.000Z,Miami Heat,Charlotte Hornets,123.0,129.0,True
+bdl21718367,2026-12-27,2026-12-27T23:00:00.000Z,New York Knicks,Brooklyn Nets,115.0,106.0,True
+bdl21718368,2026-12-27,2026-12-27T23:00:00.000Z,Orlando Magic,Milwaukee Bucks,113.0,92.0,True
+bdl21718369,2026-12-27,2026-12-27T23:00:00.000Z,Sacramento Kings,Utah Jazz,117.0,122.0,True
+bdl21718370,2026-12-27,2026-12-28T00:00:00.000Z,Detroit Pistons,Portland Trail Blazers,104.0,97.0,True
+bdl21718371,2026-12-27,2026-12-28T00:00:00.000Z,San Antonio Spurs,Atlanta Hawks,132.0,96.0,True
+bdl21718372,2026-12-27,2026-12-28T01:00:00.000Z,Denver Nuggets,Indiana Pacers,125.0,102.0,True
+bdl21718373,2026-12-27,2026-12-28T01:30:00.000Z,Golden State Warriors,Minnesota Timberwolves,105.0,104.0,True
+bdl21718374,2026-12-27,2026-12-28T02:00:00.000Z,LA Clippers,Philadelphia 76ers,117.0,119.0,True
+bdl21718375,2026-12-27,2026-12-28T02:00:00.000Z,Los Angeles Lakers,Memphis Grizzlies,110.0,98.0,True
+bdl21718376,2026-12-28,2026-12-29T00:30:00.000Z,Toronto Raptors,New Orleans Pelicans,108.0,95.0,True
+bdl21718377,2026-12-28,2026-12-29T01:00:00.000Z,Boston Celtics,Cleveland Cavaliers,134.0,120.0,True
+bdl21718378,2026-12-28,2026-12-29T02:00:00.000Z,Phoenix Suns,Golden State Warriors,110.0,107.0,True
+bdl21718379,2026-12-28,2026-12-29T03:30:00.000Z,Denver Nuggets,Minnesota Timberwolves,101.0,113.0,True
+bdl21718381,2026-12-29,2026-12-30T00:00:00.000Z,Atlanta Hawks,Chicago Bulls,112.0,111.0,True
+bdl21718382,2026-12-29,2026-12-30T00:00:00.000Z,Charlotte Hornets,Orlando Magic,102.0,79.0,True
+bdl21718383,2026-12-29,2026-12-30T00:00:00.000Z,Indiana Pacers,LA Clippers,120.0,118.0,True
+bdl21718384,2026-12-29,2026-12-30T01:00:00.000Z,Dallas Mavericks,Miami Heat,,,False
+bdl21718385,2026-12-29,2026-12-30T01:00:00.000Z,Memphis Grizzlies,San Antonio Spurs,104.0,123.0,True
+bdl21718386,2026-12-29,2026-12-30T01:00:00.000Z,Oklahoma City Thunder,Milwaukee Bucks,116.0,104.0,True
+bdl21718387,2026-12-29,2026-12-30T03:00:00.000Z,Portland Trail Blazers,Brooklyn Nets,,,False
+bdl21718388,2026-12-29,2026-12-30T03:00:00.000Z,Sacramento Kings,Philadelphia 76ers,,,False
+bdl21718389,2026-12-29,2026-12-30T03:30:00.000Z,Los Angeles Lakers,Houston Rockets,,,False
+bdl21718390,2026-12-30,2026-12-31T00:00:00.000Z,Detroit Pistons,New Orleans Pelicans,,,False
+bdl21718392,2026-12-30,2026-12-31T00:30:00.000Z,Toronto Raptors,Washington Wizards,,,False
+bdl21718393,2026-12-30,2026-12-31T01:00:00.000Z,Chicago Bulls,Boston Celtics,,,False
+bdl21718394,2026-12-30,2026-12-31T02:00:00.000Z,Phoenix Suns,Philadelphia 76ers,,,False
+bdl21718395,2026-12-30,2026-12-31T02:00:00.000Z,Utah Jazz,New York Knicks,,,False
+bdl21718396,2026-12-30,2026-12-31T03:00:00.000Z,Golden State Warriors,Houston Rockets,,,False
