@@ -35,7 +35,8 @@ The Telegram app also has `/offline` and an **Offline** button for local cache/s
 
 - The local CLI starts and reports status without contacting providers.
 - `data/picks.json`, when present, remains readable as a cached prediction set. Cached picks are labelled as potentially stale.
-- `python main.py offline` now prints up to 10 cached prediction briefs as well as status. Use `python main.py football --offline` for football-only picks or `python main.py odds 10 --offline` for tickets.
+- `python main.py offline` prints up to 10 cached prediction briefs as well as status. Use `python main.py football --offline` for football-only picks or `python main.py odds 10 --offline` for tickets.
+- Offline viewers print the selections stored in `picks.json`, even if they would be hidden by normal online display thresholds. Telegram's offline `/offline` view also includes up to five cached briefs; use `/football` for football-only picks.
 - Local history, backtest, settlement, and stored-results commands can use files already present.
 - With no `picks.json` or history, offline mode reports that no data-backed predictions are available. It deliberately does not invent picks.
 

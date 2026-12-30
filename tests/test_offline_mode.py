@@ -59,8 +59,10 @@ try:
             "id": "cached:1", "sport": "football", "league_key": "PL", "league": "Cached League",
             "home": "Cached Home", "away": "Cached Away", "kickoff": "2020-01-02T00:00:00Z",
             "source": "model", "info": {}, "selections": [{
-                "market": "1X2", "label": "Cached Home Win", "prob": 0.75,
-                "odds": 1.50, "odds_src": "est", "code": "H",
+                # Below the normal online display thresholds: offline must
+                # still show the selection stored in the cache.
+                "market": "1X2", "label": "Cached Home Win", "prob": 0.55,
+                "odds": 1.10, "odds_src": "est", "code": "H",
             }],
         }],
     }

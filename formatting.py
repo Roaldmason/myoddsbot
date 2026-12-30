@@ -25,8 +25,15 @@ def fmt_odds(sel: dict) -> str:
 
 
 def top_picks(match: dict, n: int = 4, min_prob: float = MIN_PICK_PROB) -> list[dict]:
-    """Best selections, at most one per market so the list is varied."""
-    sels = [s for s in match["selections"] if s["prob"] >= min_prob and s["odds"] >= MIN_DISPLAY_ODDS]
+    """Best selections, at most one per market so the list is varied.
+
+    Offline mode is a viewer for the existing cache, not a new prediction
+    filter. Show the stored selections even when they would be hidden by the
+    normal online probability/odds display thresholds.
+    """
+    sels = list(match["selections"])
+    if not offline_enabled():
+        sels = [s for s in sels if s["prob"] >= min_prob and s["odds"] >= MIN_DISPLAY_ODDS]
     sels.sort(key=lambda s: (-s["prob"]))
     seen, out = set(), []
     for s in sels:
@@ -51,6 +58,8 @@ def fmt_match_brief(m: dict, n: int = 4) -> str:
         head = "📴 OFFLINE CACHE - may be stale\n" + head
     picks = top_picks(m, n)
     if not picks:
+        if offline_enabled():
+            return head + "\n  (no selections stored for this cached match)"
         return head + f"\n  (no pick above {MIN_PICK_PROB:.0%} - skip this one)"
     return head + "\n" + "\n".join(fmt_pick_line(s) for s in picks)
 

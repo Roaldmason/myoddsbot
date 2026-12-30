@@ -221,5 +221,22 @@ async def run():
     for data in ("odds:20:all", "scope:tennis", "league:PL", "menu:odds", "menu:offline", "menu:performance", "menu:results"):
         sent.clear(); await tb.on_button(Upd(data), Ctx()); assert sent, data
 asyncio.run(run())
+
+
+async def check_offline_telegram_preview():
+    previous = os.environ.get("OFFLINE_MODE")
+    os.environ["OFFLINE_MODE"] = "1"
+    try:
+        sent.clear()
+        await tb.cmd_offline(Upd(), Ctx())
+        assert any("OFFLINE CACHE" in text for text in sent), sent
+    finally:
+        if previous is None:
+            os.environ.pop("OFFLINE_MODE", None)
+        else:
+            os.environ["OFFLINE_MODE"] = previous
+
+
+asyncio.run(check_offline_telegram_preview())
 print("\nTelegram handlers OK; subscribers:", tb.load_subs())
 print("ALL OFFLINE TESTS PASSED")
