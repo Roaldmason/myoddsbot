@@ -3,8 +3,9 @@
 Offline mode disables **prediction-provider HTTP requests** and uses only files already in `data/`.
 It does not download new fixtures, results, or bookmaker prices.
 
-## Use it
-
+git add .
+git commit -m.
+ git pull
 Linux/macOS:
 
 ```bash
