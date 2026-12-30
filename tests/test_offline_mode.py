@@ -3,6 +3,7 @@ Run from the project folder: python tests/test_offline_mode.py
 """
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -57,7 +58,10 @@ try:
         "matches": [{
             "id": "cached:1", "sport": "football", "league_key": "PL", "league": "Cached League",
             "home": "Cached Home", "away": "Cached Away", "kickoff": "2020-01-02T00:00:00Z",
-            "source": "model", "info": {}, "selections": [],
+            "source": "model", "info": {}, "selections": [{
+                "market": "1X2", "label": "Cached Home Win", "prob": 0.75,
+                "odds": 1.50, "odds_src": "est", "code": "H",
+            }],
         }],
     }
     engine.write_json("picks.json", cached)
@@ -65,6 +69,18 @@ try:
     assert engine.offline_status()["cached_matches"] == 1
     engine.refresh()
     assert store.read_json("picks.json", {}) == cached, "offline refresh must not rewrite cached picks"
+
+    # Exercise the actual CLI entry point, not just the Python helper functions.
+    env = dict(os.environ, OFFLINE_MODE="1")
+    for args in (["offline"], ["football", "--offline"]):
+        completed = subprocess.run(
+            [sys.executable, "main.py", *args], capture_output=True, text=True,
+            env=env, timeout=60, check=False,
+        )
+        assert completed.returncode == 0, (args, completed.stdout, completed.stderr)
+        assert "Cached Home vs Cached Away" in completed.stdout, (args, completed.stdout)
+        assert "Cached Home Win" in completed.stdout, (args, completed.stdout)
+        assert "OFFLINE CACHE" in completed.stdout, (args, completed.stdout)
 finally:
     requests.get = original_get
 
