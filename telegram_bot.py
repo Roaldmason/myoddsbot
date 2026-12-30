@@ -11,8 +11,9 @@ from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Upd
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
 
 import engine
-from config import (APISPORTS_KEY, BALLDONTLIE_KEY, COMPETITIONS, FOOTBALL_DATA_KEY, ODDS_API_KEY, ODDS_RANGES,
-                    PICKS_MAX_AGE_HOURS, TELEGRAM_BOT_TOKEN)
+import sources as src
+from config import (APISPORTS_KEY, BALLDONTLIE_KEY, COMPETITIONS, ESPN_RESULTS_DAYS, FOOTBALL_DATA_KEY,
+                    ODDS_API_KEY, ODDS_RANGES, PICKS_MAX_AGE_HOURS, TELEGRAM_BOT_TOKEN)
 from formatting import (DISCLAIMER, chunks, fmt_match_brief, fmt_match_detail, fmt_tickets)
 from models import norm_text
 from ranges import build_tickets
@@ -48,6 +49,8 @@ def main_menu() -> InlineKeyboardMarkup:
          InlineKeyboardButton("🏀 Basketball", callback_data="menu:basketball"),
          InlineKeyboardButton("🎾 Tennis", callback_data="menu:tennis")],
         [InlineKeyboardButton("🎯 Odds range tickets", callback_data="menu:odds")],
+        [InlineKeyboardButton("📈 Performance", callback_data="menu:performance"),
+         InlineKeyboardButton("📋 Results", callback_data="menu:results")],
         [InlineKeyboardButton("📊 Status", callback_data="menu:status"),
          InlineKeyboardButton("🔄 Refresh", callback_data="menu:refresh")],
     ])
@@ -135,7 +138,7 @@ async def cmd_start(update: Update, ctx):
                 "/football [league]  /basketball  /nba  /euroleague  /tennis\n"
                 "/match <team or player>  - every market for one game\n"
                 "/odds [3|10|20|100] [football|basketball|tennis]  - ticket for an odds range\n"
-                "/leagues  /status  /refresh  /unsubscribe\n\n"
+                "/leagues  /status  /performance  /results [LEAGUE]  /refresh  /unsubscribe\n\n"
                 "You are subscribed to the daily picks.\n" + DISCLAIMER, main_menu())
 
 
@@ -250,6 +253,65 @@ async def cmd_status(update: Update, ctx):
                      f"  GG/NG: {bt['acc_btts']:.0%} vs {bt['acc_btts_baseline']:.0%} baseline")
     if d and d.get("notes"):
         lines.append("\nNotes:\n- " + "\n- ".join(d["notes"][:8]))
+    gp = meta.get("goal_model_params") or {}
+    if gp.get("half_life") is not None:
+        lines.append(f"Goals model: half-life {gp['half_life']} days, alpha {gp['alpha']}")
+    bw = meta.get("blend_weights") or {}
+    if bw:
+        lines.append("Learned model/market weights: " + ", ".join(f"{k} {v:.0%}" for k, v in bw.items()))
+    try:
+        import settle
+        lines.append(f"Prediction settlement: {settle.pending()} pending")
+    except Exception:
+        pass
+    await reply(update, "\n".join(lines), main_menu())
+
+
+async def cmd_performance(update: Update, ctx):
+    try:
+        import settle
+        result = await asyncio.to_thread(settle.settle)
+        perf = result["performance"]
+    except Exception:
+        logger.exception("performance failed")
+        await reply(update, "Could not calculate performance right now.")
+        return
+    if not perf:
+        await reply(update, "No settled predictions yet. Refresh after a match, then try /performance again.", main_menu())
+        return
+    lines = [f"📈 Settled performance ({result['settled']} matches; {result['pending']} pending)"]
+    for market, s in perf.items():
+        roi = f", live ROI {s['roi_live']:+.1%}" if s["roi_live"] is not None else ""
+        lines.append(f"{market}: n={s['n']}, hit {s['hit_rate']:.1%}, log-loss {s['logloss']:.3f}{roi}")
+    lines.append("ROI uses live bookmaker prices only; estimated prices are excluded.")
+    await reply(update, "\n".join(lines), main_menu())
+
+
+async def cmd_results(update: Update, ctx):
+    args = list(getattr(ctx, "args", []) or [])
+    league = args[0].upper() if args else None
+    if league:
+        try:
+            df, err = await asyncio.to_thread(src.espn_results_for, league, days=ESPN_RESULTS_DAYS)
+            rows = df.dropna(subset=["home_goals", "away_goals"]).sort_values("date", ascending=False).head(20)
+            if not rows.empty:
+                lines = [f"📋 Latest {league} results - ESPN (no key, unofficial)"]
+                for r in rows.itertuples():
+                    lines.append(f"{r.date}  {r.home_team} {int(r.home_goals)}-{int(r.away_goals)} {r.away_team}")
+                await reply(update, "\n".join(lines), main_menu())
+                return
+            if err:
+                await reply(update, f"Could not fetch {league} results: {err}", main_menu())
+                return
+        except Exception:
+            logger.exception("ESPN results failed")
+    rows = engine.latest_results(league, days=7, limit=30)
+    if not rows:
+        await reply(update, "No stored results found. Use /refresh, or /results PL for a live ESPN lookup.", main_menu())
+        return
+    lines = [f"📋 Latest stored results{f' for ' + league if league else ''}"]
+    for r in rows:
+        lines.append(f"{r['date']}  {r['home']} {r['home_goals']}-{r['away_goals']} {r['away']}  ({r['league']})")
     await reply(update, "\n".join(lines), main_menu())
 
 
@@ -275,7 +337,8 @@ async def on_button(update: Update, ctx):
     kind, _, rest = q.data.partition(":")
     if kind == "menu":
         handler = {"football": cmd_football, "basketball": cmd_basketball, "tennis": cmd_tennis,
-                   "status": cmd_status, "refresh": cmd_refresh}.get(rest)
+                   "status": cmd_status, "performance": cmd_performance, "results": cmd_results,
+                   "refresh": cmd_refresh}.get(rest)
         if rest == "odds":
             if await need_picks(update, ctx):
                 await reply(update, "Choose the total odds you want:", odds_menu())
@@ -304,7 +367,8 @@ def build_app():
     app = Application.builder().token(TELEGRAM_BOT_TOKEN).build()
     for name, fn in (("start", cmd_start), ("help", cmd_start), ("football", cmd_football), ("basketball", cmd_basketball),
                      ("nba", cmd_nba), ("euroleague", cmd_euroleague), ("tennis", cmd_tennis), ("match", cmd_match),
-                     ("odds", cmd_odds), ("leagues", cmd_leagues), ("status", cmd_status), ("refresh", cmd_refresh),
+                     ("odds", cmd_odds), ("leagues", cmd_leagues), ("status", cmd_status),
+                     ("performance", cmd_performance), ("results", cmd_results), ("refresh", cmd_refresh),
                      ("unsubscribe", cmd_unsubscribe)):
         app.add_handler(CommandHandler(name, fn))
     app.add_handler(CallbackQueryHandler(on_button))
@@ -317,6 +381,8 @@ def build_app():
             BotCommand("euroleague", "EuroLeague picks"), BotCommand("tennis", "Tennis picks"),
             BotCommand("match", "All markets for one game"), BotCommand("odds", "Ticket for 3/10/20/100 odds"),
             BotCommand("leagues", "Competitions covered"), BotCommand("status", "Data status and model accuracy"),
+            BotCommand("performance", "Settled hit-rate, log-loss and live ROI"),
+            BotCommand("results", "Latest results (add a league code for live ESPN)"),
             BotCommand("refresh", "Update predictions"), BotCommand("unsubscribe", "Stop daily picks"),
         ])
     app.post_init = post_init

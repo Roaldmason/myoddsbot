@@ -3,6 +3,10 @@
 #    python main.py check      test every key / API
 #    python main.py refresh    fetch data + build all predictions
 #    python main.py backtest   honest accuracy test of the football model
+#    python main.py tune       pick the best goals-model hyper-parameters
+#    python main.py settle     match saved predictions to results, report ROI
+#    python main.py performance  hit-rate / log-loss / ROI per market
+#    python main.py results [LEAGUE] [--fetch]   latest results (stored, or live from ESPN)
 #    python main.py corners    collect corner statistics (uses API-Football requests)
 #    python main.py find TEXT  search API-Football league ids, e.g. find "africa cup"
 #    python main.py odds 10    print a ticket for 3 / 10 / 20 / 100 odds
@@ -12,7 +16,7 @@
 import logging
 import sys
 
-from config import LOG_FILE, ODDS_RANGES
+from config import ESPN_RESULTS_DAYS, LOG_FILE, ODDS_RANGES
 
 
 def _setup_logging():
@@ -41,15 +45,83 @@ def cmd_backtest():
     if not r:
         print("Not enough history. Run: python main.py refresh")
         return
-    print(f"Tested on {r['n_test']} unseen matches (trained on {r['n_train']}):")
+    print(f"Tested on {r['n_test']} unseen matches (trained on {r['n_train']}; coverage {r.get('coverage', 1):.1%}):")
+    print(f"  Settings               : half-life {r.get('half_life', '?')} days, alpha {r.get('alpha', '?')}")
     print(f"  Win/Draw/Loss accuracy : {r['acc_1x2']:.1%}   log-loss {r['logloss']:.3f}  (no-skill guess {r['logloss_baseline']:.3f})")
-    print(f"  Over 2.5 accuracy      : {r['acc_over25']:.1%}   (always-pick-majority baseline {r['acc_over25_baseline']:.1%})")
-    print(f"  GG/NG accuracy         : {r['acc_btts']:.1%}   (baseline {r['acc_btts_baseline']:.1%})")
+    print(f"  Over 2.5 accuracy      : {r['acc_over25']:.1%}   log-loss {r.get('logloss_over25', 0):.3f}  "
+          f"(majority baseline {r['acc_over25_baseline']:.1%})")
+    print(f"  GG/NG accuracy         : {r['acc_btts']:.1%}   log-loss {r.get('logloss_btts', 0):.3f}  "
+          f"(baseline {r['acc_btts_baseline']:.1%})")
 
 
 def cmd_corners():
     import engine
     print(engine.collect_corners(max_calls=40, progress=print))
+
+
+def cmd_tune():
+    import engine
+    r = engine.run_tune(progress=print)
+    if not r:
+        print("Not enough history to tune. Run: python main.py refresh")
+        return
+    print(f"Best goals-model settings: half-life {r['half_life']} days, alpha {r['alpha']} "
+          f"(rolling-origin log-loss {r['logloss']})")
+    for row in r.get("all", [])[:5]:
+        print(f"  half-life {row['half_life']:>5}  alpha {row['alpha']:<7} log-loss {row['logloss']}")
+
+
+def cmd_settle():
+    import settle
+    r = settle.settle()
+    print(f"Settled {r['new']} new matches ({r['settled']} total, {r['pending']} pending).")
+    if not r["performance"]:
+        return
+    for market, s in r["performance"].items():
+        roi = f", live ROI {s['roi_live']:+.1%}" if s["roi_live"] is not None else ""
+        print(f"  {market:<18} n={s['n']:<4} hit {s['hit_rate']:.1%}  log-loss {s['logloss']:.3f}{roi}")
+
+
+def cmd_performance():
+    import settle
+    p = settle.performance()
+    if not p:
+        print("Nothing settled yet. Run: python main.py settle")
+        return
+    for market, s in p.items():
+        roi = f"{s['roi_live']:+.1%}" if s["roi_live"] is not None else "n/a"
+        print(f"{market:<18} n={s['n']:<4} hit={s['hit_rate']:.1%}  log-loss={s['logloss']:.3f}  "
+              f"live ROI={roi} (n={s['live_n']})")
+
+
+def cmd_results():
+    import engine
+    import sources as src
+    args = [a for a in sys.argv[2:] if not a.startswith("--")]
+    fetch = "--fetch" in sys.argv[2:]
+    league = args[0].upper() if args else None
+    if fetch:
+        if not league:
+            print("Usage: python main.py results --fetch PL")
+            return
+        df, err = src.espn_results_for(league, days=ESPN_RESULTS_DAYS)
+        rows = df.dropna(subset=["home_goals", "away_goals"]).sort_values("kickoff", ascending=False)
+        if rows.empty:
+            print(err or f"No finished ESPN matches for {league} in the last {ESPN_RESULTS_DAYS} days.")
+            return
+        if err:
+            print(f"Warning: {err}")
+        print(f"Latest {league} results (ESPN, last {ESPN_RESULTS_DAYS} days):")
+        for r in rows.itertuples():
+            print(f"  {str(r.kickoff)[:10]}  {r.home_team} {r.home_goals}-{r.away_goals} {r.away_team}")
+        return
+    rows = engine.latest_results(league, days=7, limit=40)
+    if not rows:
+        print("No results stored yet. Run: python main.py refresh")
+        return
+    print(f"Latest stored results{f' for {league}' if league else ''}:")
+    for r in rows:
+        print(f"  {r['date']}  {r['home']} {r['home_goals']}-{r['away_goals']} {r['away']}  ({r['league']})")
 
 
 def cmd_find():
@@ -86,8 +158,9 @@ def cmd_daily():
     run_scheduler()
 
 
-COMMANDS = {"check": cmd_check, "refresh": cmd_refresh, "backtest": cmd_backtest, "corners": cmd_corners,
-            "find": cmd_find, "odds": cmd_odds, "bot": cmd_bot, "daily": cmd_daily}
+COMMANDS = {"check": cmd_check, "refresh": cmd_refresh, "backtest": cmd_backtest, "tune": cmd_tune,
+            "settle": cmd_settle, "performance": cmd_performance, "results": cmd_results,
+            "corners": cmd_corners, "find": cmd_find, "odds": cmd_odds, "bot": cmd_bot, "daily": cmd_daily}
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:

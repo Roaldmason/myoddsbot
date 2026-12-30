@@ -10,9 +10,9 @@ from datetime import timedelta
 import pandas as pd
 
 from config import (APISPORTS_DAILY_LIMIT, APISPORTS_FOOTBALL_BASE, APISPORTS_KEY,
-                    BALLDONTLIE_BASE, BALLDONTLIE_KEY, ESPN_BASE, FOOTBALL_DATA_BASE, FOOTBALL_DATA_KEY,
-                    ODDS_API_BASE, ODDS_API_KEY, ODDS_CACHE_HOURS, ODDS_MARKETS, ODDS_MONTHLY_BUDGET, ODDS_REGIONS,
-                    PREFERRED_BOOKMAKERS)
+                    BALLDONTLIE_BASE, BALLDONTLIE_KEY, COMP_BY_KEY, ESPN_BASE, ESPN_RESULTS_DAYS,
+                    ESPN_SOCCER_LEAGUES, FOOTBALL_DATA_BASE, FOOTBALL_DATA_KEY, ODDS_API_BASE, ODDS_API_KEY,
+                    ODDS_CACHE_HOURS, ODDS_MARKETS, ODDS_MONTHLY_BUDGET, ODDS_REGIONS, PREFERRED_BOOKMAKERS)
 from models import devig, norm_text
 from store import Budget, http_get, now_utc, read_json, write_json
 
@@ -329,7 +329,7 @@ def _norm_odds_event(e: dict) -> dict:
 def consensus(event: dict) -> dict:
     """Average de-vigged probabilities across bookmakers, plus the best price per outcome.
     Returns {"h2h": {name: prob}, "totals": {line: {"Over": p, "Under": p}}, "best": {key: (price, book)}}."""
-    h2h_acc, tot_acc, best = {}, {}, {}
+    h2h_acc, tot_acc, btts_acc, best = {}, {}, {}, {}
     pref = {b: i for i, b in enumerate(PREFERRED_BOOKMAKERS)}
     for bkey, b in event["books"].items():
         if len(b["h2h"]) >= 2:
@@ -346,13 +346,17 @@ def consensus(event: dict) -> dict:
                 tot_acc[line]["Under"].append(pu)
                 _upd_best(best, ("tot", line, "Over"), sides["Over"], b["title"], bkey, pref)
                 _upd_best(best, ("tot", line, "Under"), sides["Under"], b["title"], bkey, pref)
-        if len(b["btts"]) >= 2 and "Yes" in b["btts"]:
+        if "Yes" in b["btts"] and "No" in b["btts"]:
+            py, pn = devig([b["btts"]["Yes"], b["btts"]["No"]])
+            btts_acc.setdefault("Yes", []).append(py)
+            btts_acc.setdefault("No", []).append(pn)
             for n, price in b["btts"].items():
                 _upd_best(best, ("btts", n), price, b["title"], bkey, pref)
     avg = lambda xs: sum(xs) / len(xs)
     # use the main total line = the one most bookmakers quote
     totals = {l: {"Over": avg(v["Over"]), "Under": avg(v["Under"]), "n": len(v["Over"])} for l, v in tot_acc.items()}
-    return {"h2h": {n: avg(v) for n, v in h2h_acc.items()}, "totals": totals, "best": best}
+    btts = {n: avg(v) for n, v in btts_acc.items()}
+    return {"h2h": {n: avg(v) for n, v in h2h_acc.items()}, "totals": totals, "btts": btts, "best": best}
 
 
 def _upd_best(best, key, price, title, bkey, pref):
@@ -391,3 +395,87 @@ def odds_key_for(comp: dict, sports: list) -> list:
             elif hint in text and k not in keys:
                 keys.append(k)
     return keys
+
+
+# ══════════════════════════════════════════════════════════════
+#  ESPN soccer scoreboard (free, no key, unofficial)
+#  The fastest way to get the latest 2026 results for the covered
+#  leagues when no paid football API is reachable.
+# ══════════════════════════════════════════════════════════════
+# Same fields as RESULT_COLS, plus the original kickoff/status for diagnostics.
+# Keeping `date` and the normal league key lets this feed be merged directly into
+# football_history.csv instead of becoming a second, incompatible data format.
+ESPN_RESULT_COLS = RESULT_COLS + ["kickoff", "status"]
+
+
+def espn_soccer_leagues() -> tuple[list, str]:
+    """Every soccer league slug ESPN knows (for discovering league codes)."""
+    r = http_get(f"{ESPN_BASE}/soccer", provider="espn", min_interval=1.0)
+    if not r.ok:
+        return [], r.error
+    out = [{"slug": lg.get("slug"), "name": lg.get("name")} for lg in (r.data or {}).get("leagues", [])
+           if lg.get("slug")]
+    return out, ""
+
+
+def espn_soccer(slug: str, days: int = 4, dates: list[str] | None = None):
+    """Fixtures/results for one ESPN soccer league over the last `days` days
+    (or explicit 'YYYYMMDD' dates). Finished matches carry score columns."""
+    if dates is None:
+        today = now_utc().date()
+        dates = [(today - timedelta(days=i)).strftime("%Y%m%d") for i in range(days)]
+    rows, errs = [], []
+    for d in dates:
+        r = http_get(f"{ESPN_BASE}/soccer/{slug}/scoreboard", params={"dates": d},
+                     provider="espn", min_interval=1.0)
+        if not r.ok:
+            errs.append(f"{d}: {r.error}")
+            continue
+        for ev in (r.data or {}).get("events", []):
+            for c in ev.get("competitions", []):
+                comps = c.get("competitors") or []
+                if len(comps) != 2:
+                    continue
+                home = next((x for x in comps if x.get("homeAway") == "home"), None)
+                away = next((x for x in comps if x.get("homeAway") == "away"), None)
+                if not home or not away:
+                    continue
+                st = ((c.get("status") or {}).get("type") or {})
+                state = st.get("state", "")
+                finished = state == "post" or st.get("completed") is True
+
+                def _num(x):
+                    if isinstance(x, dict):
+                        x = x.get("value", x.get("displayValue"))
+                    try:
+                        return int(float(x))
+                    except (TypeError, ValueError):
+                        return None
+
+                kickoff = c.get("date") or ev.get("date") or ""
+                fallback_date = f"{d[:4]}-{d[4:6]}-{d[6:8]}" if len(d) == 8 else d
+                rows.append({"fixture_id": f"es{ev.get('id')}", "date": kickoff[:10] or fallback_date,
+                             "league": slug, "league_key": slug,
+                             "home_team": (home.get("team") or {}).get("displayName"),
+                             "away_team": (away.get("team") or {}).get("displayName"),
+                             "kickoff": kickoff,
+                             "home_goals": _num(home.get("score")) if finished else None,
+                             "away_goals": _num(away.get("score")) if finished else None,
+                             "status": state})
+    # An empty scoreboard is a valid response (for example, an off-day), not an
+    # HTTP failure. Callers can distinguish it from an actual request error.
+    msg = "; ".join(errs) if errs else ""
+    return pd.DataFrame(rows, columns=ESPN_RESULT_COLS), msg
+
+
+def espn_results_for(comp_key: str, days: int = ESPN_RESULTS_DAYS):
+    """Latest ESPN results for one of our competition keys (PL, PD, CL, ...)."""
+    comp_key = str(comp_key).upper()
+    slug = ESPN_SOCCER_LEAGUES.get(comp_key)
+    if not slug:
+        return pd.DataFrame(columns=ESPN_RESULT_COLS), f"no ESPN league mapped for {comp_key}"
+    df, err = espn_soccer(slug, days=days)
+    if not df.empty:
+        df["league_key"] = comp_key
+        df["league"] = COMP_BY_KEY.get(comp_key, {}).get("name", slug)
+    return df, err
