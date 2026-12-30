@@ -8,15 +8,17 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp()
 shutil.copytree(HERE, os.path.join(TMP, "p"), ignore=shutil.ignore_patterns("__pycache__", "tests"))
 os.chdir(os.path.join(TMP, "p")); sys.path.insert(0, os.getcwd())
-for f in ("football_history.csv", "picks.json", "meta.json", "budget.json"):
+for f in ("football_history.csv", "picks.json", "meta.json", "budget.json", "openfootball_meta.json"):
     p = os.path.join("data", f)
     if os.path.exists(p): os.remove(p)
+shutil.rmtree("data/openfootball", ignore_errors=True)
 
 for k, v in dict(TELEGRAM_BOT_TOKEN="123:fake", FOOTBALL_DATA_KEY="k", APISPORTS_KEY="k", BALLDONTLIE_KEY="k",
                  ODDS_API_KEY="k").items():
     os.environ[k] = v
 
 import numpy as np, pandas as pd
+import openfootball as of
 import sources, engine, ranges, formatting
 from store import Resp, now_utc
 
@@ -31,6 +33,22 @@ calls = []
 def fake_get(url, *, headers=None, params=None, provider="", **kw):
     params = params or {}
     calls.append(url)
+    # ---- OpenFootball public JSON (only PL needs data in this integration test)
+    if "raw.githubusercontent.com/openfootball" in url:
+        if "/en.1.json" not in url:
+            return Resp(True, 200, {"name": "Empty test league", "matches": []})
+        finished_date = (NOW - timedelta(days=1)).strftime("%Y-%m-%d")
+        upcoming_date = (NOW + timedelta(days=1)).strftime("%Y-%m-%d")
+        return Resp(True, 200, {"name": "Test OpenFootball", "matches": [
+            {"round": "Matchday 1", "date": finished_date, "time": "15:00",
+             "team1": teams[-1], "team2": teams[-2], "score": {"ft": [1, 0]}},
+            {"round": "Matchday 2", "date": upcoming_date, "time": "15:00",
+             "team1": teams[0], "team2": teams[1]},
+            {"round": "Matchday 2", "date": upcoming_date, "time": "15:00",
+             "team1": teams[2], "team2": teams[3]},
+            {"round": "Matchday 2", "date": upcoming_date, "time": "15:00",
+             "team1": "Brand New FC", "team2": teams[3]},
+        ]})
     # ---- football-data.org
     if "football-data.org" in url or "/competitions/" in url and "api.football-data" in url:
         if "FINISHED" in str(params.get("status")):
@@ -110,6 +128,7 @@ def fake_get(url, *, headers=None, params=None, provider="", **kw):
     return Resp(False, 404, error="unmocked " + url)
 
 sources.http_get = fake_get
+of.http_get = fake_get
 res = engine.refresh(progress=lambda m: None)
 d = engine.load_picks()
 print("\nREFRESH:", res["matches"], "matches")
@@ -196,10 +215,10 @@ class Ctx:
 async def run():
     for fn, args in ((tb.cmd_football, []), (tb.cmd_football, ["PL"]), (tb.cmd_nba, []), (tb.cmd_euroleague, []), (tb.cmd_tennis, []),
                      (tb.cmd_match, ["Sinner"]), (tb.cmd_match, [teams[0].split()[0]]), (tb.cmd_odds, []), (tb.cmd_odds, ["10", "football"]),
-                     (tb.cmd_leagues, []), (tb.cmd_status, []), (tb.cmd_performance, []), (tb.cmd_results, []),
-                     (tb.cmd_start, [])):
+                     (tb.cmd_leagues, []), (tb.cmd_status, []), (tb.cmd_offline, []),
+                     (tb.cmd_performance, []), (tb.cmd_results, []), (tb.cmd_start, [])):
         sent.clear(); await fn(Upd(), Ctx(args)); assert sent, fn.__name__
-    for data in ("odds:20:all", "scope:tennis", "league:PL", "menu:odds", "menu:performance", "menu:results"):
+    for data in ("odds:20:all", "scope:tennis", "league:PL", "menu:odds", "menu:offline", "menu:performance", "menu:results"):
         sent.clear(); await tb.on_button(Upd(data), Ctx()); assert sent, data
 asyncio.run(run())
 print("\nTelegram handlers OK; subscribers:", tb.load_subs())

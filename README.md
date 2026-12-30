@@ -30,8 +30,49 @@ Other commands: `python main.py odds 10` (print a ticket), `python main.py corne
 * **Odds ranges**: a search picks one leg per match so the combined odds land on the target with the highest combined probability.
   Real bookmaker prices are used when available; otherwise prices are *estimated* from the probability and marked "est.".
 
+## OpenFootball JSON (keyless, personal use)
+
+PL, PD/La Liga, BL1, SA, FL1, DED, and PPL use OpenFootball's public season
+JSON instead of requiring a football-data.org key. `SEASON=2026` selects the
+`2026-27` directory. Champions League and the other uncovered competitions keep
+their existing football-data.org/API-Football/ESPN/Odds API fallbacks; OpenFootball
+is not silently substituted for them.
+
+The source is a JSON object whose `matches` list contains entries like:
+
+```json
+{
+  "round": "Matchday 1",
+  "date": "2026-08-15",
+  "time": "20:00",
+  "team1": "Example Home FC",
+  "team2": "Example Away FC",
+  "score": {"ht": [1, 0], "ft": [2, 1]}
+}
+```
+
+* `team1` and `team2` are the home and away names. `date` is the match date;
+  optional `time` is the league-local kickoff time.
+* `score` may be an object with `ft`/`ht` arrays (for example `{"ft":[2,1],
+  "ht":[1,0]}`) or a two-element full-time array such as `[2,1]`. Only a valid
+  `ft`/array score is a completed result. `ht` alone, a missing/null score, and
+  postponed matches are not added to result history.
+* Fixtures need a known date and time. Local league times are converted to UTC;
+  fixtures without a usable time are skipped and reported rather than assigned
+  an invented kickoff.
+
+**Data flow:** downloaded JSON → nonempty local cache in `data/openfootball/` →
+normalization in `openfootball.py` → `sources.py` result/fixture rows →
+`football_history.csv` for the goals model and `picks.json` for predictions.
+Fixture identities are deterministic from competition, season, date, round, and teams.
+Cache age and latest finished-result dates are checked; stale or empty feeds
+produce warnings and the declared fallback. Generated cache files are ignored by
+Git. See `OFFLINE.md` for offline behavior and `OPENFOOTBALL_CACHE_HOURS` /
+`OPENFOOTBALL_STALE_DAYS` settings.
+
 ## Known limits
 * The football model beats a no-skill guess on win/draw/loss but showed no edge on Over 2.5 or GG/NG in the last backtest (one season of data).
+* Odds-range tickets use model estimates when live prices are unavailable; they are not guarantees of profit or success.
 * Free APIs are slow and capped; the bot caches everything. Odds API: 500 credits/month, refreshed at most every 24h per sport.
 * Sportybet prices are not available from these APIs unless the Odds API lists it for your region (`PREFERRED_BOOKMAKERS`).
 * `tests/test_offline.py` checks the logic with fake API responses. Live API field names were written from the providers' docs and

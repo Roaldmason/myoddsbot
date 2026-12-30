@@ -6,6 +6,7 @@
 #    python main.py tune       pick the best goals-model hyper-parameters
 #    python main.py settle     match saved predictions to results, report ROI
 #    python main.py performance  hit-rate / log-loss / ROI per market
+#    python main.py offline      show local-only status and cached-data availability
 #    python main.py results [LEAGUE] [--fetch]   latest results (stored, or live from ESPN)
 #    python main.py corners    collect corner statistics (uses API-Football requests)
 #    python main.py find TEXT  search API-Football league ids, e.g. find "africa cup"
@@ -14,9 +15,10 @@
 #    python main.py daily      run the daily scheduler (refresh + push to subscribers)
 # ============================================================
 import logging
+import os
 import sys
 
-from config import ESPN_RESULTS_DAYS, LOG_FILE, ODDS_RANGES
+from config import ESPN_RESULTS_DAYS, LOG_FILE, ODDS_RANGES, offline_enabled
 
 
 def _setup_logging():
@@ -94,6 +96,25 @@ def cmd_performance():
               f"live ROI={roi} (n={s['live_n']})")
 
 
+def cmd_offline():
+    """Enable local-only mode for this process and show exactly what is available."""
+    os.environ["OFFLINE_MODE"] = "1"
+    import engine
+    status = engine.offline_status()
+    print("📴 Offline mode enabled for this process")
+    print("Provider network requests: blocked")
+    print(f"Cached predictions: {status['cached_matches']}" +
+          (f" (age {status['cache_age_hours']:.1f}h; may be stale)" if status["cache_age_hours"] is not None else ""))
+    print(f"Local football history: {status['football_history_rows']} rows")
+    print(f"OpenFootball cache files: {status['openfootball_cache_files']}")
+    if status["cached_matches"]:
+        print("Use football/odds commands with --offline to inspect the local cache.")
+    else:
+        print("No cached predictions. Without data, offline mode cannot make data-backed picks;")
+        print("connect once to refresh, or use the local status/backtest commands.")
+    print("Telegram itself still requires internet; this command does not.")
+
+
 def cmd_results():
     import engine
     import sources as src
@@ -103,6 +124,9 @@ def cmd_results():
     if fetch:
         if not league:
             print("Usage: python main.py results --fetch PL")
+            return
+        if offline_enabled():
+            print("Offline mode: live fetch is disabled. Use: python main.py results PL --offline")
             return
         df, err = src.espn_results_for(league, days=ESPN_RESULTS_DAYS)
         rows = df.dropna(subset=["home_goals", "away_goals"]).sort_values("kickoff", ascending=False)
@@ -159,10 +183,13 @@ def cmd_daily():
 
 
 COMMANDS = {"check": cmd_check, "refresh": cmd_refresh, "backtest": cmd_backtest, "tune": cmd_tune,
-            "settle": cmd_settle, "performance": cmd_performance, "results": cmd_results,
+            "settle": cmd_settle, "performance": cmd_performance, "offline": cmd_offline, "results": cmd_results,
             "corners": cmd_corners, "find": cmd_find, "odds": cmd_odds, "bot": cmd_bot, "daily": cmd_daily}
 
 if __name__ == "__main__":
+    if "--offline" in sys.argv[1:]:
+        os.environ["OFFLINE_MODE"] = "1"
+        sys.argv = [sys.argv[0]] + [arg for arg in sys.argv[1:] if arg != "--offline"]
     if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:
         print(__doc__)
         sys.exit(1)

@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 
 import requests
 
-from config import DATA_DIR
+from config import DATA_DIR, offline_enabled
 
 logger = logging.getLogger(__name__)
 os.makedirs(DATA_DIR, exist_ok=True)
@@ -95,7 +95,13 @@ class Resp:
 def http_get(url: str, *, headers=None, params=None, provider: str = "", min_interval: float = 0.0,
              retries: int = 3, timeout: int = 20) -> Resp:
     """GET with pacing (min_interval seconds between calls of one provider) and retries.
-    The key travels in headers/params, never in the logged URL."""
+    The key travels in headers/params, never in the logged URL.
+
+    Offline mode returns before any network operation. This is a hard guard for
+    every provider that uses this helper, not just an optional fallback.
+    """
+    if offline_enabled():
+        return Resp(False, 0, error="offline mode: network requests disabled")
     last_err = ""
     for attempt in range(retries):
         if min_interval and provider:

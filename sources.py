@@ -9,10 +9,12 @@ from datetime import timedelta
 
 import pandas as pd
 
+import openfootball as of
 from config import (APISPORTS_DAILY_LIMIT, APISPORTS_FOOTBALL_BASE, APISPORTS_KEY,
                     BALLDONTLIE_BASE, BALLDONTLIE_KEY, COMP_BY_KEY, ESPN_BASE, ESPN_RESULTS_DAYS,
                     ESPN_SOCCER_LEAGUES, FOOTBALL_DATA_BASE, FOOTBALL_DATA_KEY, ODDS_API_BASE, ODDS_API_KEY,
-                    ODDS_CACHE_HOURS, ODDS_MARKETS, ODDS_MONTHLY_BUDGET, ODDS_REGIONS, PREFERRED_BOOKMAKERS)
+                    ODDS_CACHE_HOURS, ODDS_MARKETS, ODDS_MONTHLY_BUDGET, ODDS_REGIONS, OPENFOOTBALL_LEAGUES,
+                    PREFERRED_BOOKMAKERS, SEASON)
 from models import devig, norm_text
 from store import Budget, http_get, now_utc, read_json, write_json
 
@@ -67,6 +69,57 @@ def fd_results(comp: dict, season: int):
                      "home_goals": ft["home"], "away_goals": ft["away"],
                      "league": comp["name"], "league_key": comp["key"]})
     return pd.DataFrame(rows, columns=RESULT_COLS), ""
+
+
+# ══════════════════════════════════════════════════════════════
+#  OpenFootball public JSON (keyless; cached locally)
+# ══════════════════════════════════════════════════════════════
+def _of_frame(rows: list[dict], columns: list[str], info: dict) -> pd.DataFrame:
+    """Keep provider diagnostics on the DataFrame for the engine/checks."""
+    df = pd.DataFrame(rows, columns=columns)
+    df.attrs["openfootball"] = info
+    warnings = [info["warning"]] if info.get("warning") else []
+    df.attrs["warnings"] = warnings
+    return df
+
+
+def of_results(comp: dict, season: int):
+    rows, info = of.results(comp, season)
+    return _of_frame(rows, RESULT_COLS, info), info.get("error", "")
+
+
+def of_fixtures(comp: dict, days_ahead: int):
+    rows, info = of.fixtures(comp, days_ahead)
+    return _of_frame(rows, FIX_COLS, info), info.get("error", "")
+
+
+def of_is_stale(comp: dict, season: int, info: dict | None = None) -> bool:
+    return of.is_stale(comp, season, info)
+
+
+def of_freshness_note(comp: dict, season: int, info: dict | None = None) -> str:
+    return of.freshness_note(comp, season, info)
+
+
+def of_check() -> list[tuple[str, bool, str]]:
+    """Check every mapped OpenFootball league without requiring an API key."""
+    output = []
+    for key in OPENFOOTBALL_LEAGUES:
+        comp = COMP_BY_KEY[key]
+        rows, info = of.results(comp, SEASON)
+        if info.get("error"):
+            output.append((f"OpenFootball {key}", False, info["error"]))
+            continue
+        stale = of.is_stale(comp, SEASON, info)
+        message = f"{len(rows)} finished results; {info.get('cache', 'unknown')} cache"
+        if not rows:
+            message += "; no finished results available"
+        if info.get("warning"):
+            message += "; " + info["warning"]
+        if stale:
+            message += "; recent results may be stale"
+        output.append((f"OpenFootball {key}", bool(rows) and not stale, message))
+    return output
 
 
 # ══════════════════════════════════════════════════════════════

@@ -27,6 +27,22 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _env_bool(name: str, default: bool = False) -> bool:
+    value = _env(name).lower()
+    if not value:
+        return default
+    return value in {"1", "true", "yes", "on"}
+
+
+def offline_enabled() -> bool:
+    """Disable prediction-provider requests while retaining local data/commands.
+
+    Read the environment at call time so `python main.py ... --offline` can enable
+    the mode for one process without requiring a restart.
+    """
+    return _env_bool("OFFLINE_MODE", False)
+
+
 # ── Telegram ──────────────────────────────────────────────────
 TELEGRAM_BOT_TOKEN = _env("TELEGRAM_BOT_TOKEN")
 TELEGRAM_CHANNEL_ID = _env("TELEGRAM_CHANNEL_ID")
@@ -39,6 +55,22 @@ FOOTBALL_DATA_BASE = _env("FOOTBALL_DATA_BASE") or _env("API_FOOTBALL_BASE") \
 if "rapidapi" in FOOTBALL_DATA_BASE.lower() or "api-sports" in FOOTBALL_DATA_BASE.lower():
     # The old default pointed at the wrong provider and caused the 404s.
     FOOTBALL_DATA_BASE = "https://api.football-data.org/v4"
+
+# OpenFootball: keyless public JSON season files for a personal bot.
+# The files are cached locally so offline mode can use them without HTTP.
+OPENFOOTBALL_BASE = _env("OPENFOOTBALL_BASE",
+                         "https://raw.githubusercontent.com/openfootball/football.json/master")
+OPENFOOTBALL_CACHE_HOURS = _env_float("OPENFOOTBALL_CACHE_HOURS", 6)
+OPENFOOTBALL_STALE_DAYS = _env_int("OPENFOOTBALL_STALE_DAYS", 3)
+OPENFOOTBALL_LEAGUES = {
+    "PL": {"file": "en.1", "timezone": "Europe/London"},
+    "PD": {"file": "es.1", "timezone": "Europe/Madrid"},
+    "BL1": {"file": "de.1", "timezone": "Europe/Berlin"},
+    "SA": {"file": "it.1", "timezone": "Europe/Rome"},
+    "FL1": {"file": "fr.1", "timezone": "Europe/Paris"},
+    "DED": {"file": "nl.1", "timezone": "Europe/Amsterdam"},
+    "PPL": {"file": "pt.1", "timezone": "Europe/Lisbon"},
+}
 
 # API-Football (api-sports.io): Nations League, Europa, Conference, AFCON
 APISPORTS_KEY = _env("APISPORTS_KEY")
@@ -77,20 +109,23 @@ SEASON = _env_int("SEASON", current_season())
 API_FOOTBALL_SEASON = str(SEASON)
 
 # ── Competitions ──────────────────────────────────────────────
-# src: fd = football-data.org | apisports = API-Football | bdl = balldontlie
-#      oddsonly = prices only (no free results feed) | espn = ESPN tennis
+# src: of = OpenFootball JSON | fd = football-data.org (CL fallback) |
+#      apisports = API-Football | bdl = balldontlie | oddsonly = prices only |
+#      espn = ESPN tennis
 # group: teams in the same group are rated together ("club" or "intl")
 # expect: text that must appear in the league name returned by the API
 #         (protects against a wrong league id).
 COMPETITIONS = [
-    # ---- football: football-data.org (free tier) ----
-    dict(key="PL",  name="Premier League",    sport="football", src="fd", code="PL", apis_code=39,  group="club", odds=["soccer_epl"]),
-    dict(key="PD",  name="La Liga",           sport="football", src="fd", code="PD", apis_code=140,  group="club", odds=["soccer_spain_la_liga"]),
-    dict(key="BL1", name="Bundesliga",        sport="football", src="fd", code="BL1", apis_code=78, group="club", odds=["soccer_germany_bundesliga"]),
-    dict(key="SA",  name="Serie A",           sport="football", src="fd", code="SA", apis_code=135,  group="club", odds=["soccer_italy_serie_a"]),
-    dict(key="FL1", name="Ligue 1",           sport="football", src="fd", code="FL1", apis_code=61, group="club", odds=["soccer_france_ligue_one"]),
-    dict(key="DED", name="Eredivisie",        sport="football", src="fd", code="DED", apis_code=88, group="club", odds=["soccer_netherlands_eredivisie"]),
-    dict(key="PPL", name="Liga Portugal",     sport="football", src="fd", code="PPL", apis_code=94, group="club", odds=["soccer_portugal_primeira_liga"]),
+    # ---- football: OpenFootball public JSON (keyless, cached locally) ----
+    dict(key="PL",  name="Premier League",    sport="football", src="of", code="PL", apis_code=39,  group="club", odds=["soccer_epl"]),
+    dict(key="PD",  name="La Liga",           sport="football", src="of", code="PD", apis_code=140,  group="club", odds=["soccer_spain_la_liga"]),
+    dict(key="BL1", name="Bundesliga",        sport="football", src="of", code="BL1", apis_code=78, group="club", odds=["soccer_germany_bundesliga"]),
+    dict(key="SA",  name="Serie A",           sport="football", src="of", code="SA", apis_code=135,  group="club", odds=["soccer_italy_serie_a"]),
+    dict(key="FL1", name="Ligue 1",           sport="football", src="of", code="FL1", apis_code=61, group="club", odds=["soccer_france_ligue_one"]),
+    dict(key="DED", name="Eredivisie",        sport="football", src="of", code="DED", apis_code=88, group="club", odds=["soccer_netherlands_eredivisie"]),
+    dict(key="PPL", name="Liga Portugal",     sport="football", src="of", code="PPL", apis_code=94, group="club", odds=["soccer_portugal_primeira_liga"]),
+    # Champions League is not in the current football.json season directory;
+    # retain football-data.org/ESPN as its fallback rather than dropping it.
     dict(key="CL",  name="Champions League",  sport="football", src="fd", code="CL", apis_code=2,  group="club", odds=["soccer_uefa_champs_league"]),
     # ---- football: API-Football (needs APISPORTS_KEY) ----
     dict(key="EL",   name="Europa League",     sport="football", src="apisports", code=3,   group="club", expect="europa",      odds=["soccer_uefa_europa_league"]),
@@ -109,7 +144,7 @@ COMPETITIONS = [
 COMP_BY_KEY = {c["key"]: c for c in COMPETITIONS}
 
 # Legacy structure still read by old modules in legacy/
-LEAGUES = {c["name"]: {"id": c["code"], "flag": c["key"]} for c in COMPETITIONS if c["src"] == "fd"}
+LEAGUES = {c["name"]: {"id": c["code"], "flag": c["key"]} for c in COMPETITIONS if c["src"] in ("fd", "of")}
 
 # ── Prediction settings ───────────────────────────────────────
 MIN_PICK_PROB = _env_float("MIN_PICK_PROB", 0.60)       # show picks at or above this probability
