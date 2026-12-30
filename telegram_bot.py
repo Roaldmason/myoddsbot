@@ -13,7 +13,7 @@ from telegram.ext import Application, CallbackQueryHandler, CommandHandler, Cont
 import engine
 import sources as src
 from config import (APISPORTS_KEY, BALLDONTLIE_KEY, COMPETITIONS, ESPN_RESULTS_DAYS, FOOTBALL_DATA_KEY,
-                    ODDS_API_KEY, ODDS_RANGES, PICKS_MAX_AGE_HOURS, TELEGRAM_BOT_TOKEN)
+                    ODDS_API_KEY, ODDS_RANGES, PICKS_MAX_AGE_HOURS, TELEGRAM_BOT_TOKEN, offline_enabled)
 from formatting import (DISCLAIMER, chunks, fmt_match_brief, fmt_match_detail, fmt_tickets)
 from models import norm_text
 from ranges import build_tickets
@@ -51,7 +51,8 @@ def main_menu() -> InlineKeyboardMarkup:
         [InlineKeyboardButton("🎯 Odds range tickets", callback_data="menu:odds")],
         [InlineKeyboardButton("📈 Performance", callback_data="menu:performance"),
          InlineKeyboardButton("📋 Results", callback_data="menu:results")],
-        [InlineKeyboardButton("📊 Status", callback_data="menu:status"),
+        [InlineKeyboardButton("📴 Offline", callback_data="menu:offline"),
+         InlineKeyboardButton("📊 Status", callback_data="menu:status"),
          InlineKeyboardButton("🔄 Refresh", callback_data="menu:refresh")],
     ])
 
@@ -75,7 +76,10 @@ async def _refresh_and_notify(bot, chat_id):
     _refreshing = True
     try:
         res = await asyncio.to_thread(engine.refresh)
-        text = f"✅ Refresh finished: {res['matches']} upcoming matches analysed."
+        if res.get("offline"):
+            text = f"📴 Offline cache: {res['matches']} matches. No provider requests were made."
+        else:
+            text = f"✅ Refresh finished: {res['matches']} upcoming matches analysed."
         if res["notes"]:
             text += "\nNotes:\n- " + "\n- ".join(res["notes"][:6])
         await bot.send_message(chat_id, text, reply_markup=main_menu())
@@ -98,6 +102,11 @@ def start_refresh(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 async def need_picks(update, ctx) -> bool:
     """True if picks exist. Otherwise starts a background refresh and explains."""
     age = engine.picks_age_hours()
+    if offline_enabled():
+        if age is None:
+            await reply(update, "Offline mode: no cached predictions. Use /offline for local status, or connect once to refresh.")
+            return False
+        return True
     if age is None:
         started = start_refresh(update, ctx)
         await reply(update, "No predictions saved yet. " +
@@ -138,7 +147,7 @@ async def cmd_start(update: Update, ctx):
                 "/football [league]  /basketball  /nba  /euroleague  /tennis\n"
                 "/match <team or player>  - every market for one game\n"
                 "/odds [3|10|20|100] [football|basketball|tennis]  - ticket for an odds range\n"
-                "/leagues  /status  /performance  /results [LEAGUE]  /refresh  /unsubscribe\n\n"
+                "/leagues  /status  /offline  /performance  /results [LEAGUE]  /refresh  /unsubscribe\n\n"
                 "You are subscribed to the daily picks.\n" + DISCLAIMER, main_menu())
 
 
@@ -229,18 +238,36 @@ async def cmd_leagues(update: Update, ctx):
     await reply(update, "\n".join(lines))
 
 
+async def cmd_offline(update: Update, ctx):
+    status = engine.offline_status()
+    age = status["cache_age_hours"]
+    lines = [
+        "📴 Offline status",
+        f"Mode: {'ON - provider requests blocked' if status['enabled'] else 'OFF'}",
+        f"Cached predictions: {status['cached_matches']}" +
+        (f" (age {age:.1f}h; may be stale)" if age is not None else ""),
+        f"Local football history: {status['football_history_rows']} rows",
+    ]
+    if status["enabled"]:
+        lines.append("Use football/odds commands to inspect the local cache. No data means no data-backed picks.")
+    else:
+        lines.append("Set OFFLINE_MODE=1 or use `python main.py offline` for local-only operation.")
+    lines.append("Telegram itself still requires internet; the local CLI does not.")
+    await reply(update, "\n".join(lines), main_menu())
+
+
 async def cmd_status(update: Update, ctx):
     d = engine.load_picks()
     meta = read_json("meta.json", {}) or {}
     age = engine.picks_age_hours()
-    lines = ["📊 Status\n"]
+    lines = ["📊 Status\n", f"Mode: {'OFFLINE - local cache only' if offline_enabled() else 'ONLINE'}"]
     if d:
         by = {}
         for m in d["matches"]:
             by[m["sport"]] = by.get(m["sport"], 0) + 1
         lines.append(f"Last refresh: {age:.1f}h ago - " + ", ".join(f"{k}: {v}" for k, v in by.items()))
     else:
-        lines.append("No predictions yet - use /refresh")
+        lines.append("No cached predictions - use /refresh online or /offline for local status")
     lines.append("Keys set: " + ", ".join(f"{n} {'✅' if ok else '❌'}" for n, ok in (
         ("football-data", FOOTBALL_DATA_KEY), ("API-Football", APISPORTS_KEY), ("NBA", BALLDONTLIE_KEY), ("Odds", ODDS_API_KEY))))
     if "odds_credits_remaining" in meta:
@@ -290,7 +317,7 @@ async def cmd_performance(update: Update, ctx):
 async def cmd_results(update: Update, ctx):
     args = list(getattr(ctx, "args", []) or [])
     league = args[0].upper() if args else None
-    if league:
+    if league and not offline_enabled():
         try:
             df, err = await asyncio.to_thread(src.espn_results_for, league, days=ESPN_RESULTS_DAYS)
             rows = df.dropna(subset=["home_goals", "away_goals"]).sort_values("date", ascending=False).head(20)
@@ -307,7 +334,9 @@ async def cmd_results(update: Update, ctx):
             logger.exception("ESPN results failed")
     rows = engine.latest_results(league, days=7, limit=30)
     if not rows:
-        await reply(update, "No stored results found. Use /refresh, or /results PL for a live ESPN lookup.", main_menu())
+        message = ("No stored results in offline mode. Connect once to refresh, or use /offline for local status."
+                   if offline_enabled() else "No stored results found. Use /refresh, or /results PL for a live ESPN lookup.")
+        await reply(update, message, main_menu())
         return
     lines = [f"📋 Latest stored results{f' for ' + league if league else ''}"]
     for r in rows:
@@ -317,6 +346,11 @@ async def cmd_results(update: Update, ctx):
 
 async def cmd_refresh(update: Update, ctx):
     age = engine.picks_age_hours()
+    if offline_enabled():
+        started = start_refresh(update, ctx)
+        await reply(update, "📴 Offline refresh started - using local files only; no provider requests will be made."
+                    if started else "An offline refresh is already running.")
+        return
     if age is not None and age < 0.5 and str(update.effective_chat.id) not in ADMINS:
         await reply(update, "Predictions were refreshed less than 30 minutes ago (free API limits). Try again later.")
         return
@@ -337,8 +371,8 @@ async def on_button(update: Update, ctx):
     kind, _, rest = q.data.partition(":")
     if kind == "menu":
         handler = {"football": cmd_football, "basketball": cmd_basketball, "tennis": cmd_tennis,
-                   "status": cmd_status, "performance": cmd_performance, "results": cmd_results,
-                   "refresh": cmd_refresh}.get(rest)
+                   "status": cmd_status, "offline": cmd_offline, "performance": cmd_performance,
+                   "results": cmd_results, "refresh": cmd_refresh}.get(rest)
         if rest == "odds":
             if await need_picks(update, ctx):
                 await reply(update, "Choose the total odds you want:", odds_menu())
@@ -367,7 +401,7 @@ def build_app():
     app = Application.builder().token(TELEGRAM_BOT_TOKEN).build()
     for name, fn in (("start", cmd_start), ("help", cmd_start), ("football", cmd_football), ("basketball", cmd_basketball),
                      ("nba", cmd_nba), ("euroleague", cmd_euroleague), ("tennis", cmd_tennis), ("match", cmd_match),
-                     ("odds", cmd_odds), ("leagues", cmd_leagues), ("status", cmd_status),
+                     ("odds", cmd_odds), ("leagues", cmd_leagues), ("status", cmd_status), ("offline", cmd_offline),
                      ("performance", cmd_performance), ("results", cmd_results), ("refresh", cmd_refresh),
                      ("unsubscribe", cmd_unsubscribe)):
         app.add_handler(CommandHandler(name, fn))
@@ -381,6 +415,7 @@ def build_app():
             BotCommand("euroleague", "EuroLeague picks"), BotCommand("tennis", "Tennis picks"),
             BotCommand("match", "All markets for one game"), BotCommand("odds", "Ticket for 3/10/20/100 odds"),
             BotCommand("leagues", "Competitions covered"), BotCommand("status", "Data status and model accuracy"),
+            BotCommand("offline", "Local-only mode and cached-data status"),
             BotCommand("performance", "Settled hit-rate, log-loss and live ROI"),
             BotCommand("results", "Latest results (add a league code for live ESPN)"),
             BotCommand("refresh", "Update predictions"), BotCommand("unsubscribe", "Stop daily picks"),
@@ -391,6 +426,8 @@ def build_app():
 
 def run_bot():
     logging.getLogger("httpx").setLevel(logging.WARNING)      # httpx logs URLs that contain the bot token
+    if offline_enabled():
+        logger.info("Offline mode: prediction providers are blocked; Telegram polling still requires internet.")
     app = build_app()
     logger.info("Bot is running.")
     app.run_polling(drop_pending_updates=True)

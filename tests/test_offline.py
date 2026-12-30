@@ -196,10 +196,10 @@ class Ctx:
 async def run():
     for fn, args in ((tb.cmd_football, []), (tb.cmd_football, ["PL"]), (tb.cmd_nba, []), (tb.cmd_euroleague, []), (tb.cmd_tennis, []),
                      (tb.cmd_match, ["Sinner"]), (tb.cmd_match, [teams[0].split()[0]]), (tb.cmd_odds, []), (tb.cmd_odds, ["10", "football"]),
-                     (tb.cmd_leagues, []), (tb.cmd_status, []), (tb.cmd_performance, []), (tb.cmd_results, []),
-                     (tb.cmd_start, [])):
+                     (tb.cmd_leagues, []), (tb.cmd_status, []), (tb.cmd_offline, []),
+                     (tb.cmd_performance, []), (tb.cmd_results, []), (tb.cmd_start, [])):
         sent.clear(); await fn(Upd(), Ctx(args)); assert sent, fn.__name__
-    for data in ("odds:20:all", "scope:tennis", "league:PL", "menu:odds", "menu:performance", "menu:results"):
+    for data in ("odds:20:all", "scope:tennis", "league:PL", "menu:odds", "menu:offline", "menu:performance", "menu:results"):
         sent.clear(); await tb.on_button(Upd(data), Ctx()); assert sent, data
 asyncio.run(run())
 print("\nTelegram handlers OK; subscribers:", tb.load_subs())

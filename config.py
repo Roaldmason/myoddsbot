@@ -27,6 +27,22 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _env_bool(name: str, default: bool = False) -> bool:
+    value = _env(name).lower()
+    if not value:
+        return default
+    return value in {"1", "true", "yes", "on"}
+
+
+def offline_enabled() -> bool:
+    """Disable prediction-provider requests while retaining local data/commands.
+
+    Read the environment at call time so `python main.py ... --offline` can enable
+    the mode for one process without requiring a restart.
+    """
+    return _env_bool("OFFLINE_MODE", False)
+
+
 # ── Telegram ──────────────────────────────────────────────────
 TELEGRAM_BOT_TOKEN = _env("TELEGRAM_BOT_TOKEN")
 TELEGRAM_CHANNEL_ID = _env("TELEGRAM_CHANNEL_ID")
