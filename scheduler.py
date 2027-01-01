@@ -4,6 +4,7 @@
 # ============================================================
 import asyncio
 import logging
+import os
 import time
 
 import schedule
@@ -19,10 +20,20 @@ logger = logging.getLogger(__name__)
 
 async def _push(texts: list[str]):
     from telegram import Bot
+    if not TELEGRAM_BOT_TOKEN:
+        raise RuntimeError("TELEGRAM_BOT_TOKEN is not set; add it as a GitHub Actions secret (or in .env)")
     bot = Bot(token=TELEGRAM_BOT_TOKEN)
     targets = {str(s) for s in load_subs()}
+    # On a stateless runner subscribers.json does not exist, so allow a comma-separated
+    # list of chat ids via TELEGRAM_SUBSCRIBERS (in addition to TELEGRAM_CHANNEL_ID
+    # and ADMIN_CHAT_IDS which telegram_bot.py already reads).
+    for chat in os.getenv("TELEGRAM_SUBSCRIBERS", "").split(","):
+        if chat.strip():
+            targets.add(chat.strip())
     if TELEGRAM_CHANNEL_ID:
         targets.add(TELEGRAM_CHANNEL_ID)
+    if not targets:
+        raise RuntimeError("No Telegram target configured; set TELEGRAM_CHANNEL_ID or TELEGRAM_SUBSCRIBERS")
     for chat in targets:
         for t in texts:
             for part in chunks(t):

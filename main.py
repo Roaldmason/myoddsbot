@@ -14,6 +14,7 @@
 #    python main.py odds 10    print a ticket for 3 / 10 / 20 / 100 odds
 #    python main.py bot        run the Telegram bot
 #    python main.py daily      run the daily scheduler (refresh + push to subscribers)
+#    python main.py daily-once run one daily refresh + Telegram push, then exit (for cron / GitHub Actions)
 # ============================================================
 import logging
 import os
@@ -242,10 +243,16 @@ def cmd_daily():
     run_scheduler()
 
 
+def cmd_daily_once():
+    from scheduler import daily_job
+    daily_job()
+
+
 COMMANDS = {"check": cmd_check, "refresh": cmd_refresh, "backtest": cmd_backtest, "tune": cmd_tune,
             "settle": cmd_settle, "performance": cmd_performance, "offline": cmd_offline,
             "football": cmd_football, "results": cmd_results,
-            "corners": cmd_corners, "find": cmd_find, "odds": cmd_odds, "bot": cmd_bot, "daily": cmd_daily}
+            "corners": cmd_corners, "find": cmd_find, "odds": cmd_odds, "bot": cmd_bot,
+            "daily": cmd_daily, "daily-once": cmd_daily_once}
 
 if __name__ == "__main__":
     if "--offline" in sys.argv[1:]:
