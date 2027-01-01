@@ -48,6 +48,12 @@ jobs:
       - name: Refresh, settle and push today's picks
         run: python main.py daily-once
 
+      - name: Show bot log (why picks were or were not sent)
+        if: always()
+        run: |
+          echo "===== last 150 lines of bot.log ====="
+          tail -n 150 bot.log 2>/dev/null || echo "bot.log was not created"
+
       - name: Save refreshed data back to the repository
         run: |
           git config user.name "github-actions[bot]"
