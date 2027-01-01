@@ -12,9 +12,70 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 from scipy.stats import nbinom, norm, poisson
-from sklearn.linear_model import PoissonRegressor, Ridge
 
 from config import BOOK_MARGIN, FIRST_HALF_SHARE, DRAW_AT_MINUTES
+
+
+# ══════════════════════════════════════════════════════════════
+#  Small scipy-only regressions (replace scikit-learn so the bot
+#  also runs on phones / Termux where sklearn cannot be installed).
+#  Same objectives as sklearn's PoissonRegressor and Ridge:
+#   Poisson: mean(sw * (exp(eta) - y*eta)) + alpha/2 * ||coef||^2, intercept unpenalized
+#   Ridge:   sum(sw * (y - Xb - b0)^2) + alpha * ||b||^2, intercept unpenalized
+# ══════════════════════════════════════════════════════════════
+class _PoissonGLM:
+    def __init__(self, alpha=1.0, max_iter=1000, tol=1e-6):
+        self.alpha, self.max_iter, self.tol = alpha, max_iter, tol
+
+    def fit(self, X, y, sample_weight=None):
+        from scipy.optimize import minimize
+        X = sp.csr_matrix(X)
+        y = np.asarray(y, dtype=float)
+        sw = np.ones(len(y)) if sample_weight is None else np.asarray(sample_weight, dtype=float)
+        S = sw.sum()
+        p = X.shape[1]
+
+        def f(theta):
+            b0, w = theta[0], theta[1:]
+            eta = X @ w + b0
+            mu = np.exp(np.clip(eta, -30, 30))
+            loss = np.sum(sw * (mu - y * eta)) / S + 0.5 * self.alpha * np.dot(w, w)
+            g_eta = sw * (mu - y) / S
+            grad = np.empty(p + 1)
+            grad[0] = g_eta.sum()
+            grad[1:] = X.T @ g_eta + self.alpha * w
+            return loss, grad
+
+        theta0 = np.zeros(p + 1)
+        theta0[0] = np.log(max(np.average(y, weights=sw), 1e-8))
+        res = minimize(f, theta0, jac=True, method="L-BFGS-B",
+                       options={"maxiter": self.max_iter, "gtol": min(self.tol, 1e-8)})
+        self.intercept_ = float(res.x[0])
+        self.coef_ = res.x[1:]
+        return self
+
+
+class _Ridge:
+    def __init__(self, alpha=1.0):
+        self.alpha = alpha
+
+    def fit(self, X, y, sample_weight=None):
+        X = sp.csr_matrix(X).toarray() if sp.issparse(X) else np.asarray(X, dtype=float)
+        y = np.asarray(y, dtype=float)
+        w = np.ones(len(y)) if sample_weight is None else np.asarray(sample_weight, dtype=float)
+        S = w.sum()
+        xbar = (w[:, None] * X).sum(axis=0) / S
+        ybar = np.dot(w, y) / S
+        Xc, yc = X - xbar, y - ybar
+        A = Xc.T @ (Xc * w[:, None]) + self.alpha * np.eye(X.shape[1])
+        b = np.linalg.solve(A, Xc.T @ (w * yc))
+        self.coef_ = b
+        self.intercept_ = float(ybar - xbar @ b)
+        return self
+
+    def predict(self, X):
+        X = sp.csr_matrix(X) if sp.issparse(X) else np.asarray(X, dtype=float)
+        return X @ self.coef_ + self.intercept_
 
 
 # ══════════════════════════════════════════════════════════════
@@ -138,7 +199,7 @@ class GoalModel:
         w = 0.5 ** (age / self.half_life)
         X, y = self._design(d)
         sw = np.repeat(w, 2)
-        reg = PoissonRegressor(alpha=self.alpha, max_iter=1000, tol=1e-6)
+        reg = _PoissonGLM(alpha=self.alpha, max_iter=1000, tol=1e-6)
         reg.fit(X, y, sample_weight=sw)
         n = len(self.teams)
         self.base = float(reg.intercept_)
@@ -437,8 +498,8 @@ class BasketballModel:
         w = 0.5 ** (age / self.half_life)
         margin = (d["home_pts"] - d["away_pts"]).to_numpy(dtype=float)
         total = (d["home_pts"] + d["away_pts"]).to_numpy(dtype=float)
-        rm = Ridge(alpha=self.alpha).fit(Xm, margin, sample_weight=w)
-        rt = Ridge(alpha=self.alpha).fit(Xt, total, sample_weight=w)
+        rm = _Ridge(alpha=self.alpha).fit(Xm, margin, sample_weight=w)
+        rt = _Ridge(alpha=self.alpha).fit(Xt, total, sample_weight=w)
         self.hca, self.rating = float(rm.intercept_), rm.coef_
         self.base_total, self.tot = float(rt.intercept_), rt.coef_
         self.sd_margin = float(np.sqrt(np.average((margin - rm.predict(Xm)) ** 2, weights=w)))
