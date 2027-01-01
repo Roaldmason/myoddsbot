@@ -36,6 +36,16 @@ providers are offline, not that Telegram itself works without a connection.
 
 ## OpenFootball training
 
+Saudi Pro League (`SAPL`), Scottish Premiership (`SCO`) and EFL Championship
+(`ECH`) are keyless ESPN scoreboard competitions: an online refresh backfills
+both the previous full season (2025-26) and the current season (2026-27) of
+finished results and fetches upcoming fixtures from ESPN (month-sized scoreboard
+queries for the backfill), matching the two-season history used by the other
+leagues. Their history is stored in `football_history.csv` like every other
+league, so offline model fitting can reuse it, but offline refresh never calls
+ESPN for new data. `ESPN_BACKFILL_MONTHS` (default 6) and
+`ESPN_BACKFILL_PREV_SEASON_MONTHS` (default 12) control the backfill sizes.
+
 OpenFootball is used for PL, PD, BL1, SA, FL1, DED, and PPL. It is a keyless
 public JSON source, not a drop-in football-data.org API. The importer stores
 season files under `data/openfootball/` and records fetch/freshness metadata in

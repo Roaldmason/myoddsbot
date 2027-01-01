@@ -11,8 +11,8 @@ import pandas as pd
 
 import openfootball as of
 import sources as src
-from config import (BALLDONTLIE_KEY, BLEND_DEFAULTS, COMPETITIONS, COMP_BY_KEY, ESPN_RESULTS_DAYS,
-                    FIXTURE_DAYS_AHEAD, MODEL_WEIGHT, SEASON, TUNE_INTERVAL_HOURS, VALUE_EDGE,
+from config import (BALLDONTLIE_KEY, BLEND_DEFAULTS, COMPETITIONS, COMP_BY_KEY, ESPN_BACKFILL_MIN_RESULTS,
+                    ESPN_RESULTS_DAYS, FIXTURE_DAYS_AHEAD, MODEL_WEIGHT, SEASON, TUNE_INTERVAL_HOURS, VALUE_EDGE,
                     APISPORTS_KEY, FOOTBALL_DATA_KEY, ODDS_API_KEY, OPENFOOTBALL_LEAGUES, offline_enabled)
 from models import (market_implied_lambdas, BasketballModel, CornerModel, GoalModel, backtest_football, basketball_selections, elo_from_points,
                     elo_update, elo_win_prob, est_odds, football_probabilities, football_selections, norm_team,
@@ -84,7 +84,7 @@ def _espn_result_fallback(comp, hist, meta, notes, seen_err, progress):
     if key not in src.ESPN_SOCCER_LEAGUES:
         return hist
     _note_once(notes, seen_err, ("espnfallback", key),
-               f"{comp['name']}: using ESPN recent-results fallback")
+               f"{comp['name']}: using ESPN scoreboard for recent results")
     cache_key = f"espn:{key}"
     if not _stale(meta, cache_key, 6):
         return hist
@@ -109,12 +109,39 @@ def update_football_results(notes, progress, offline=False):
         # Other providers and ESPN fallbacks are deliberately not called.
         if offline and comp["src"] != "of":
             continue
+        if comp["src"] == "espn":
+            # Keyless ESPN leagues (Saudi Pro League, Scottish Premiership,
+            # EFL Championship): backfill both the previous full season and the
+            # current season so the goals model rates teams on the same two
+            # seasons of statistics used for every other league. Recent scores
+            # are then refreshed through the shared ESPN fallback below.
+            for season in (SEASON - 1, SEASON):
+                mkey = f"espnbackfill:{comp['key']}:{season}"
+                season_start = f"{season}-07-01"
+                season_end = min(now_utc().date().isoformat(), f"{season + 1}-06-30")
+                have = (int(((hist["league_key"] == comp["key"]) &
+                             (hist["date"].astype(str) >= season_start) &
+                             (hist["date"].astype(str) <= season_end)).sum())
+                        if not hist.empty else 0)
+                if have < ESPN_BACKFILL_MIN_RESULTS or _stale(meta, mkey, 24 * 30):
+                    _say(progress, f"ESPN season results {comp['name']} {season} ...")
+                    df, err = src.espn_season_results(comp, season, full_season=(season < SEASON))
+                    if err:
+                        _note_once(notes, seen_err, ("espnseason", comp["key"], season),
+                                   f"{comp['name']} {season} ESPN season results: {err}")
+                    else:
+                        hist = _merge_history(hist, df)
+                        meta[mkey] = now_utc().timestamp()
+            hist = _espn_result_fallback(comp, hist, meta, notes, seen_err, progress)
+            continue
         # OpenFootball is keyless; fd and API-Football still require their keys.
         has_key = (comp["src"] == "of" or
                    (comp["src"] == "fd" and FOOTBALL_DATA_KEY) or
                    (comp["src"] == "apisports" and APISPORTS_KEY))
         needs_espn = not has_key and not offline
         if has_key:
+            # Previous + current season statistics for every league: the goals
+            # model trains on both, with recent matches weighted more heavily.
             for season in (SEASON - 1, SEASON):
                 # Include the provider in the key: an old football-data.org
                 # timestamp must not suppress the first OpenFootball import.
@@ -467,7 +494,7 @@ def predict_football(progress, notes, sports_active, offline=False):
         if offline and comp["src"] != "of":
             continue
         fx, err = None, None
-        usable = (comp["src"] == "of" or
+        usable = (comp["src"] in ("of", "espn") or
                   (comp["src"] == "fd" and FOOTBALL_DATA_KEY) or
                   (comp["src"] == "apisports" and APISPORTS_KEY))
         if usable:
@@ -476,6 +503,8 @@ def predict_football(progress, notes, sports_active, offline=False):
                 fx, err = src.of_fixtures(comp, days, offline=offline)
             elif comp["src"] == "fd":
                 fx, err = src.fd_fixtures(comp, days)
+            elif comp["src"] == "espn":
+                fx, err = src.espn_fixtures(comp, days)
             else:
                 fx, err = src.apis_fixtures(comp, days, SEASON)
             for warning in getattr(fx, "attrs", {}).get("warnings", []):
@@ -488,7 +517,7 @@ def predict_football(progress, notes, sports_active, offline=False):
                     _note_once(notes, seen_err, ("fxplan", err), f"API-Football fixtures: {err}")
                 else:
                     notes.append(f"{comp['name']} fixtures: {err}")
-            if comp["src"] in ("fd", "apisports", "of"):
+            if comp["src"] in ("fd", "apisports", "of", "espn"):
                 _fallback_football(comp, sports_active, notes, seen_err, matches)
             continue
         fx = fx[fx["kickoff"].map(lambda k: _within(k, days))]
@@ -497,13 +526,13 @@ def predict_football(progress, notes, sports_active, offline=False):
                 _note_once(notes, seen_err, ("ofofflinefx", comp["key"]),
                            f"{comp['name']}: no upcoming fixtures in the local OpenFootball cache")
                 continue
-            if comp["src"] == "of":
+            if comp["src"] in ("of", "espn"):
                 _note_once(notes, seen_err, ("ofemptyfx", comp["key"]),
-                           f"{comp['name']}: no upcoming timed OpenFootball fixtures; trying Odds API fallback")
+                           f"{comp['name']}: no upcoming timed fixtures; trying Odds API fallback")
                 _fallback_football(comp, sports_active, notes, seen_err, matches)
             continue
         model = goal_models.get(comp.get("group", "club"))
-        if model is None and comp["src"] in ("apisports", "of"):
+        if model is None and comp["src"] in ("apisports", "of", "espn"):
             if offline:
                 notes.append(f"{comp['name']}: not enough local OpenFootball history for the goals model")
                 continue
