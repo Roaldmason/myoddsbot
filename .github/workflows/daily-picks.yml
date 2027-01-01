@@ -1,0 +1,62 @@
+# Free 24/7 daily picks on GitHub Actions (no credit card, no laptop required).
+# Runs once a day at 08:00 UTC (08:00 Accra), refreshes results/fixtures, settles
+# past picks, pushes today's strongest picks and ticket to Telegram, and commits
+# the refreshed data back to the repo so model history keeps growing.
+name: Daily picks
+
+on:
+  schedule:
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-picks
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+      TELEGRAM_SUBSCRIBERS: ${{ secrets.TELEGRAM_SUBSCRIBERS }}
+      ADMIN_CHAT_IDS: ${{ secrets.ADMIN_CHAT_IDS }}
+      ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+      APISPORTS_KEY: ${{ secrets.APISPORTS_KEY }}
+      FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
+      BALLDONTLIE_KEY: ${{ secrets.BALLDONTLIE_KEY }}
+      DAILY_RUN_TIME: '08:00'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Refresh, settle and push today's picks
+        run: python main.py daily-once
+
+      - name: Save refreshed data back to the repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git add -A data
+          if git diff --cached --quiet; then
+            echo "No data changes to commit."
+          else
+            git commit -m "chore: daily data refresh [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

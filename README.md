@@ -10,7 +10,15 @@ python main.py backtest       # honest accuracy test of the football model
 python main.py bot            # starts the Telegram bot
 ```
 Other commands: `python main.py football --offline` (cached football picks), `python main.py odds 10 --offline` (cached ticket), `python main.py corners` (collect corner stats),
-`python main.py find "africa cup"` (look up API-Football league ids), `python main.py daily` (daily scheduler).
+`python main.py find "africa cup"` (look up API-Football league ids), `python main.py daily` (daily scheduler),
+`python main.py daily-once` (one refresh + Telegram push, then exit).
+
+## Free automatic hosting (no laptop, no credit card)
+`.github/workflows/daily-picks.yml` runs `daily-once` every day at 08:00 UTC on GitHub Actions
+and commits the refreshed `data/` back to the repo. Set `TELEGRAM_BOT_TOKEN` plus
+`TELEGRAM_CHANNEL_ID` and/or `TELEGRAM_SUBSCRIBERS` as repository secrets and enable Actions.
+Full step-by-step setup: **[DEPLOY.md](DEPLOY.md)**. (Interactive Telegram commands require an
+always-on VM instead — see `DEPLOY.md`.)
 
 ## Telegram commands         
 `/football [PL|PD|BL1|SA|FL1|DED|PPL|SAPL|SCO|ECH|CL|EL|UECL|UNL|AFCON]`, `/basketball`, `/nba`, `/euroleague`, `/tennis`,
