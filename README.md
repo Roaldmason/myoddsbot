@@ -13,7 +13,7 @@ Other commands: `python main.py football --offline` (cached football picks), `py
 `python main.py find "africa cup"` (look up API-Football league ids), `python main.py daily` (daily scheduler).
 
 ## Telegram commands         
-`/football [PL|PD|BL1|SA|FL1|DED|PPL|CL|EL|UECL|UNL|AFCON]`, `/basketball`, `/nba`, `/euroleague`, `/tennis`,
+`/football [PL|PD|BL1|SA|FL1|DED|PPL|SAPL|SCO|CL|EL|UECL|UNL|AFCON]`, `/basketball`, `/nba`, `/euroleague`, `/tennis`,
 `/match <team or player>` (every market for one game), `/odds [3|10|20|100] [football|basketball|tennis]`,                                                                                                                                                                                                                                        
 `/leagues`, `/status`, `/refresh`, `/unsubscribe`.
 
@@ -34,7 +34,10 @@ Other commands: `python main.py football --offline` (cached football picks), `py
 
 PL, PD/La Liga, BL1, SA, FL1, DED, and PPL use OpenFootball's public season
 JSON instead of requiring a football-data.org key. `SEASON=2026` selects the
-`2026-27` directory. Champions League and the other uncovered competitions keep
+`2026-27` directory. Saudi Pro League (`SAPL`, `ksa.1`) and Scottish
+Premiership (`SCO`, `sco.1`) use ESPN's keyless public scoreboard for both
+fixtures and season results, and can be blended with `soccer_saudi_arabia_pro_league`
+/ `soccer_spl` prices from The Odds API. Champions League and the other uncovered competitions keep
 their existing football-data.org/API-Football/ESPN/Odds API fallbacks; OpenFootball
 is not silently substituted for them.
 

@@ -5,13 +5,14 @@
 # ============================================================
 import logging
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pandas as pd
 
 import openfootball as of
 from config import (APISPORTS_DAILY_LIMIT, APISPORTS_FOOTBALL_BASE, APISPORTS_KEY,
-                    BALLDONTLIE_BASE, BALLDONTLIE_KEY, COMP_BY_KEY, ESPN_BASE, ESPN_RESULTS_DAYS,
+                    BALLDONTLIE_BASE, BALLDONTLIE_KEY, COMP_BY_KEY, ESPN_BACKFILL_MONTHS, ESPN_BASE,
+                    ESPN_RESULTS_DAYS,
                     ESPN_SOCCER_LEAGUES, FOOTBALL_DATA_BASE, FOOTBALL_DATA_KEY, ODDS_API_BASE, ODDS_API_KEY,
                     ODDS_CACHE_HOURS, ODDS_MARKETS, ODDS_MONTHLY_BUDGET, ODDS_REGIONS, OPENFOOTBALL_LEAGUES,
                     PREFERRED_BOOKMAKERS, SEASON)
@@ -146,8 +147,11 @@ def _league_name_ok(comp: dict, items: list) -> bool:
     expect = comp.get("expect")
     if not expect or not items:
         return True
-    name = norm_text(items[0].get("league", {}).get("name", ""))
-    return expect in name
+    league = items[0].get("league", {})
+    name = norm_text(league.get("name", ""))
+    country = norm_text((league.get("country") or {}).get("name", ""))
+    expect_country = comp.get("expect_country")
+    return expect in name and (not expect_country or expect_country in country)
 
 
 def apis_fixtures(comp: dict, days_ahead: int, season: int):
@@ -473,13 +477,13 @@ def espn_soccer_leagues() -> tuple[list, str]:
 
 def espn_soccer(slug: str, days: int = 4, dates: list[str] | None = None):
     """Fixtures/results for one ESPN soccer league over the last `days` days
-    (or explicit 'YYYYMMDD' dates). Finished matches carry score columns."""
+    (or explicit 'YYYYMMDD' / 'YYYYMM' dates). Finished matches carry score columns."""
     if dates is None:
         today = now_utc().date()
         dates = [(today - timedelta(days=i)).strftime("%Y%m%d") for i in range(days)]
     rows, errs = [], []
     for d in dates:
-        r = http_get(f"{ESPN_BASE}/soccer/{slug}/scoreboard", params={"dates": d},
+        r = http_get(f"{ESPN_BASE}/soccer/{slug}/scoreboard", params={"dates": d, "limit": 500},
                      provider="espn", min_interval=1.0)
         if not r.ok:
             errs.append(f"{d}: {r.error}")
@@ -522,7 +526,7 @@ def espn_soccer(slug: str, days: int = 4, dates: list[str] | None = None):
 
 
 def espn_results_for(comp_key: str, days: int = ESPN_RESULTS_DAYS):
-    """Latest ESPN results for one of our competition keys (PL, PD, CL, ...)."""
+    """Latest ESPN results for one of our competition keys (PL, PD, SAPL, ...)."""
     comp_key = str(comp_key).upper()
     slug = ESPN_SOCCER_LEAGUES.get(comp_key)
     if not slug:
@@ -532,3 +536,50 @@ def espn_results_for(comp_key: str, days: int = ESPN_RESULTS_DAYS):
         df["league_key"] = comp_key
         df["league"] = COMP_BY_KEY.get(comp_key, {}).get("name", slug)
     return df, err
+
+
+def espn_fixtures(comp: dict, days_ahead: int):
+    """Upcoming fixtures for an ESPN-backed competition (Saudi Pro League, Scotland)."""
+    slug = ESPN_SOCCER_LEAGUES.get(comp["key"])
+    if not slug:
+        return pd.DataFrame(columns=FIX_COLS), f"no ESPN league mapped for {comp['key']}"
+    today = now_utc().date()
+    dates = [(today + timedelta(days=i)).strftime("%Y%m%d") for i in range(days_ahead + 1)]
+    df, err = espn_soccer(slug, dates=dates)
+    if df.empty:
+        return pd.DataFrame(columns=FIX_COLS), err
+    upcoming = df[df["status"] == "pre"].copy()
+    upcoming = upcoming[upcoming["kickoff"].astype(str).str.len() > 0]
+    upcoming["league"] = comp["name"]
+    upcoming["league_key"] = comp["key"]
+    upcoming = upcoming.drop_duplicates("fixture_id").sort_values("kickoff").reindex(columns=FIX_COLS)
+    return upcoming, err
+
+
+def espn_season_results(comp: dict, season: int, months_back: int = ESPN_BACKFILL_MONTHS):
+    """Finished results for the current season of an ESPN-backed competition.
+
+    ESPN's scoreboard accepts whole-month dates ('YYYYMM'), so a full season
+    backfill costs only a handful of keyless requests instead of one per day.
+    """
+    slug = ESPN_SOCCER_LEAGUES.get(comp["key"])
+    if not slug:
+        return pd.DataFrame(columns=RESULT_COLS), f"no ESPN league mapped for {comp['key']}"
+    today = now_utc().date()
+    start = date(int(season), 7, 1)
+    months, year, month = [], today.year, today.month
+    while (year, month) >= (start.year, start.month) and len(months) < months_back:
+        months.append(f"{year:04d}{month:02d}")
+        month -= 1
+        if month == 0:
+            year, month = year - 1, 12
+    months.reverse()
+    df, err = espn_soccer(slug, dates=months)
+    if df.empty:
+        return pd.DataFrame(columns=RESULT_COLS), err
+    finished = df[df["status"] == "post"].dropna(subset=["home_goals", "away_goals"]).copy()
+    finished = finished[finished["date"] <= today.isoformat()]
+    finished["league"] = comp["name"]
+    finished["league_key"] = comp["key"]
+    finished = finished.drop_duplicates("fixture_id").reindex(columns=RESULT_COLS)
+    return finished, err

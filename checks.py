@@ -34,7 +34,7 @@ def run_checks() -> list[tuple[str, bool, str]]:
         who = ((r.data or {}).get("result") or {}).get("username") if r.ok else None
         res.append(("Telegram token", r.ok, f"bot @{who}" if r.ok else r.error))
 
-    # OpenFootball: keyless public JSON for the seven mapped league feeds.
+    # OpenFootball: keyless public JSON for the mapped league feeds.
     res.extend(src.of_check())
 
     # Champions League is not in the current football.json season directory.
@@ -96,10 +96,13 @@ def run_checks() -> list[tuple[str, bool, str]]:
     up, fin, err = src.espn_tennis("atp")
     res.append(("ESPN tennis (ATP)", not err, f"{len(up)} upcoming, {len(fin)} finished singles matches on the scoreboard" if not err else err))
 
-    # ESPN soccer is the no-key fallback for recent 2026 results.
-    soccer, soccer_err = src.espn_results_for("PL", days=1)
-    res.append(("ESPN soccer results (PL, no key)", not soccer_err,
-                f"{len(soccer)} fixtures/results returned" if not soccer_err else soccer_err))
+    # ESPN soccer is the no-key fallback for recent results, and the primary
+    # keyless feed for Saudi Pro League and Scottish Premiership.
+    for key in ("PL", "SAPL", "SCO"):
+        comp = COMP_BY_KEY[key]
+        soccer, soccer_err = src.espn_results_for(key, days=1)
+        res.append((f"ESPN soccer results ({comp['name']}, no key)", not soccer_err,
+                    f"{len(soccer)} fixtures/results returned" if not soccer_err else soccer_err))
     return res
 
 

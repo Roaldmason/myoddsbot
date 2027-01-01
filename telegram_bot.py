@@ -244,7 +244,12 @@ async def cmd_leagues(update: Update, ctx):
     for c in COMPETITIONS:
         n = counts.get(c["key"], 0)
         state = "✅" if have.get(c["src"]) else "⏸ needs API key"
-        source = " · OpenFootball JSON" if c["src"] == "of" else ""
+        if c["src"] == "of":
+            source = " · OpenFootball JSON"
+        elif c["src"] == "espn" and c.get("sport") == "football":
+            source = " · ESPN scoreboard"
+        else:
+            source = ""
         lines.append(f"{state} {c['name']} ({c['key']}) - {n} upcoming{source}")
     await reply(update, "\n".join(lines))
 
@@ -298,6 +303,7 @@ async def cmd_status(update: Update, ctx):
     of_cache = engine.offline_status()["openfootball_cache_files"]
     lines.append(f"OpenFootball: keyless JSON; {of_cache} season files cached "
                  "(PL, PD, BL1, SA, FL1, DED, PPL)")
+    lines.append("ESPN: keyless scoreboard for Saudi Pro League (SAPL) and Scottish Premiership (SCO)")
     lines.append("Keys set: " + ", ".join(f"{n} {'✅' if ok else '❌'}" for n, ok in (
         ("football-data CL fallback", FOOTBALL_DATA_KEY), ("API-Football", APISPORTS_KEY),
         ("NBA", BALLDONTLIE_KEY), ("Odds", ODDS_API_KEY))))
