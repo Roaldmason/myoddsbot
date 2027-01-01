@@ -65,5 +65,15 @@ jobs:
             exit 0
           fi
           git commit -m "chore: daily data refresh [skip ci]"
-          git pull --rebase origin "${GITHUB_REF_NAME}"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          # Generated data files can conflict with another data commit. In a rebase,
+          # -X theirs keeps this run's freshly generated data. Retry if the push races.
+          for attempt in 1 2 3; do
+            if git pull --rebase -X theirs origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}"; then
+              echo "Data saved (attempt ${attempt})."
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            sleep $((attempt * 10))
+          done
+          echo "Could not save data after 3 attempts."
+          exit 1
