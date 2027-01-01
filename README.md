@@ -13,12 +13,12 @@ Other commands: `python main.py football --offline` (cached football picks), `py
 `python main.py find "africa cup"` (look up API-Football league ids), `python main.py daily` (daily scheduler).
 
 ## Telegram commands         
-`/football [PL|PD|BL1|SA|FL1|DED|PPL|SAPL|SCO|CL|EL|UECL|UNL|AFCON]`, `/basketball`, `/nba`, `/euroleague`, `/tennis`,
+`/football [PL|PD|BL1|SA|FL1|DED|PPL|SAPL|SCO|ECH|CL|EL|UECL|UNL|AFCON]`, `/basketball`, `/nba`, `/euroleague`, `/tennis`,
 `/match <team or player>` (every market for one game), `/odds [3|10|20|100] [football|basketball|tennis]`,                                                                                                                                                                                                                                        
 `/leagues`, `/status`, `/refresh`, `/unsubscribe`.
 
 ## How predictions are made
-* **Football**: Poisson goals model (attack/defence rating per team, recent matches weigh more) fitted on real results.
+* **Football**: Poisson goals model (attack/defence rating per team, recent matches weigh more) fitted on real results from both the previous and current season for every league.
   Every market is then calculated exactly from the two expected-goal values: 1X2, double chance, draw no bet,
   over/under 0.5-3.5, GG/NG, team over 1.5, win either half, 1st-half markets, and "level at 5 / 10 minutes".
   Where bookmaker prices exist the model is blended 60/40 with the de-vigged consensus.
@@ -34,10 +34,12 @@ Other commands: `python main.py football --offline` (cached football picks), `py
 
 PL, PD/La Liga, BL1, SA, FL1, DED, and PPL use OpenFootball's public season
 JSON instead of requiring a football-data.org key. `SEASON=2026` selects the
-`2026-27` directory. Saudi Pro League (`SAPL`, `ksa.1`) and Scottish
-Premiership (`SCO`, `sco.1`) use ESPN's keyless public scoreboard for both
-fixtures and season results, and can be blended with `soccer_saudi_arabia_pro_league`
-/ `soccer_spl` prices from The Odds API. Champions League and the other uncovered competitions keep
+`2026-27` directory. Saudi Pro League (`SAPL`, `ksa.1`), Scottish
+Premiership (`SCO`, `sco.1`) and EFL Championship (`ECH`, `eng.2`) use ESPN's
+keyless public scoreboard for both fixtures and season results, and can be blended
+with `soccer_saudi_arabia_pro_league`, `soccer_spl` and `soccer_efl_champ` prices
+from The Odds API. All competitions load previous-season (2025-26) and current-season
+(2026-27) results for the goals model. Champions League and the other uncovered competitions keep
 their existing football-data.org/API-Football/ESPN/Odds API fallbacks; OpenFootball
 is not silently substituted for them.
 

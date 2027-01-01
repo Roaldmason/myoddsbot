@@ -11,8 +11,8 @@ import pandas as pd
 
 import openfootball as of
 from config import (APISPORTS_DAILY_LIMIT, APISPORTS_FOOTBALL_BASE, APISPORTS_KEY,
-                    BALLDONTLIE_BASE, BALLDONTLIE_KEY, COMP_BY_KEY, ESPN_BACKFILL_MONTHS, ESPN_BASE,
-                    ESPN_RESULTS_DAYS,
+                    BALLDONTLIE_BASE, BALLDONTLIE_KEY, COMP_BY_KEY, ESPN_BACKFILL_MONTHS,
+                    ESPN_BACKFILL_PREV_SEASON_MONTHS, ESPN_BASE, ESPN_RESULTS_DAYS,
                     ESPN_SOCCER_LEAGUES, FOOTBALL_DATA_BASE, FOOTBALL_DATA_KEY, ODDS_API_BASE, ODDS_API_KEY,
                     ODDS_CACHE_HOURS, ODDS_MARKETS, ODDS_MONTHLY_BUDGET, ODDS_REGIONS, OPENFOOTBALL_LEAGUES,
                     PREFERRED_BOOKMAKERS, SEASON)
@@ -556,19 +556,28 @@ def espn_fixtures(comp: dict, days_ahead: int):
     return upcoming, err
 
 
-def espn_season_results(comp: dict, season: int, months_back: int = ESPN_BACKFILL_MONTHS):
-    """Finished results for the current season of an ESPN-backed competition.
+def espn_season_results(comp: dict, season: int, months_back: int | None = None,
+                        full_season: bool = False):
+    """Finished results for one season of an ESPN-backed competition.
 
     ESPN's scoreboard accepts whole-month dates ('YYYYMM'), so a full season
     backfill costs only a handful of keyless requests instead of one per day.
+    With ``full_season=True`` the whole July-June window is fetched (used for
+    the previous season); otherwise the window stops at today.
     """
     slug = ESPN_SOCCER_LEAGUES.get(comp["key"])
     if not slug:
         return pd.DataFrame(columns=RESULT_COLS), f"no ESPN league mapped for {comp['key']}"
     today = now_utc().date()
-    start = date(int(season), 7, 1)
-    months, year, month = [], today.year, today.month
-    while (year, month) >= (start.year, start.month) and len(months) < months_back:
+    season = int(season)
+    start = date(season, 7, 1)
+    end = date(season + 1, 6, 30) if full_season else min(today, date(season + 1, 6, 30))
+    if end < start:
+        return pd.DataFrame(columns=RESULT_COLS), ""
+    cap = (ESPN_BACKFILL_PREV_SEASON_MONTHS if full_season else ESPN_BACKFILL_MONTHS) \
+        if months_back is None else months_back
+    months, year, month = [], end.year, end.month
+    while (year, month) >= (start.year, start.month) and len(months) < cap:
         months.append(f"{year:04d}{month:02d}")
         month -= 1
         if month == 0:

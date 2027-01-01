@@ -110,19 +110,28 @@ def update_football_results(notes, progress, offline=False):
         if offline and comp["src"] != "of":
             continue
         if comp["src"] == "espn":
-            # Keyless ESPN leagues (Saudi Pro League, Scottish Premiership):
-            # backfill a season of finished results to rate their teams, then
-            # refresh the latest scores through the shared ESPN fallback below.
-            have = int((hist["league_key"] == comp["key"]).sum()) if not hist.empty else 0
-            mkey = f"espnbackfill:{comp['key']}:{SEASON}"
-            if have < ESPN_BACKFILL_MIN_RESULTS or _stale(meta, mkey, 24 * 30):
-                _say(progress, f"ESPN season results {comp['name']} ...")
-                df, err = src.espn_season_results(comp, SEASON)
-                if err:
-                    notes.append(f"{comp['name']} ESPN season results: {err}")
-                else:
-                    hist = _merge_history(hist, df)
-                    meta[mkey] = now_utc().timestamp()
+            # Keyless ESPN leagues (Saudi Pro League, Scottish Premiership,
+            # EFL Championship): backfill both the previous full season and the
+            # current season so the goals model rates teams on the same two
+            # seasons of statistics used for every other league. Recent scores
+            # are then refreshed through the shared ESPN fallback below.
+            for season in (SEASON - 1, SEASON):
+                mkey = f"espnbackfill:{comp['key']}:{season}"
+                season_start = f"{season}-07-01"
+                season_end = min(now_utc().date().isoformat(), f"{season + 1}-06-30")
+                have = (int(((hist["league_key"] == comp["key"]) &
+                             (hist["date"].astype(str) >= season_start) &
+                             (hist["date"].astype(str) <= season_end)).sum())
+                        if not hist.empty else 0)
+                if have < ESPN_BACKFILL_MIN_RESULTS or _stale(meta, mkey, 24 * 30):
+                    _say(progress, f"ESPN season results {comp['name']} {season} ...")
+                    df, err = src.espn_season_results(comp, season, full_season=(season < SEASON))
+                    if err:
+                        _note_once(notes, seen_err, ("espnseason", comp["key"], season),
+                                   f"{comp['name']} {season} ESPN season results: {err}")
+                    else:
+                        hist = _merge_history(hist, df)
+                        meta[mkey] = now_utc().timestamp()
             hist = _espn_result_fallback(comp, hist, meta, notes, seen_err, progress)
             continue
         # OpenFootball is keyless; fd and API-Football still require their keys.
@@ -131,6 +140,8 @@ def update_football_results(notes, progress, offline=False):
                    (comp["src"] == "apisports" and APISPORTS_KEY))
         needs_espn = not has_key and not offline
         if has_key:
+            # Previous + current season statistics for every league: the goals
+            # model trains on both, with recent matches weighted more heavily.
             for season in (SEASON - 1, SEASON):
                 # Include the provider in the key: an old football-data.org
                 # timestamp must not suppress the first OpenFootball import.

@@ -303,7 +303,7 @@ async def cmd_status(update: Update, ctx):
     of_cache = engine.offline_status()["openfootball_cache_files"]
     lines.append(f"OpenFootball: keyless JSON; {of_cache} season files cached "
                  "(PL, PD, BL1, SA, FL1, DED, PPL)")
-    lines.append("ESPN: keyless scoreboard for Saudi Pro League (SAPL) and Scottish Premiership (SCO)")
+    lines.append("ESPN: keyless scoreboard for Saudi Pro League (SAPL), Scottish Premiership (SCO) and EFL Championship (ECH)")
     lines.append("Keys set: " + ", ".join(f"{n} {'✅' if ok else '❌'}" for n, ok in (
         ("football-data CL fallback", FOOTBALL_DATA_KEY), ("API-Football", APISPORTS_KEY),
         ("NBA", BALLDONTLIE_KEY), ("Odds", ODDS_API_KEY))))

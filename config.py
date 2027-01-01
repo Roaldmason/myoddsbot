@@ -132,6 +132,8 @@ COMPETITIONS = [
          expect="saudi", expect_country="saudi arabia", odds=["soccer_saudi_arabia_pro_league"], odds_hint="saudi"),
     dict(key="SCO",  name="Scottish Premiership", sport="football", src="espn", code="sco.1", apis_code=301, group="club",
          expect="premier", expect_country="scotland", odds=["soccer_spl"], odds_hint="soccer_spl"),
+    dict(key="ECH",  name="EFL Championship",    sport="football", src="espn", code="eng.2", apis_code=40, group="club",
+         expect="championship", expect_country="england", odds=["soccer_efl_champ"], odds_hint="soccer_efl_champ"),
     # ---- football: API-Football (needs APISPORTS_KEY) ----
     dict(key="EL",   name="Europa League",     sport="football", src="apisports", code=3,   group="club", expect="europa",      odds=["soccer_uefa_europa_league"]),
     dict(key="UECL", name="Conference League", sport="football", src="apisports", code=848, group="club", expect="conference",  odds=["soccer_uefa_europa_conference_league"]),
@@ -176,12 +178,14 @@ ESPN_SOCCER_LEAGUES = {
     "PL": "eng.1", "PD": "esp.1", "BL1": "ger.1", "SA": "ita.1", "FL1": "fra.1",
     "DED": "ned.1", "PPL": "por.1", "CL": "uefa.champions", "EL": "uefa.europa",
     "UECL": "uefa.europa_conf", "UNL": "uefa.nations", "AFCON": "caf.nations",
-    "SAPL": "ksa.1", "SCO": "sco.1",
+    "SAPL": "ksa.1", "SCO": "sco.1", "ECH": "eng.2",
 }
 ESPN_RESULTS_DAYS = _env_int("ESPN_RESULTS_DAYS", 4)
-# ESPN is keyless for Saudi Pro League / Scottish Premiership. Month-sized
-# scoreboard queries backfill enough finished matches to rate their teams.
+# ESPN is keyless for Saudi Pro League, Scottish Premiership and EFL Championship.
+# Month-sized scoreboard queries backfill the previous full season and the current
+# season so the goals model trains on both (as it does for OpenFootball leagues).
 ESPN_BACKFILL_MONTHS = _env_int("ESPN_BACKFILL_MONTHS", 6)
+ESPN_BACKFILL_PREV_SEASON_MONTHS = _env_int("ESPN_BACKFILL_PREV_SEASON_MONTHS", 12)
 ESPN_BACKFILL_MIN_RESULTS = _env_int("ESPN_BACKFILL_MIN_RESULTS", 25)
 
 ODDS_RANGES = (3, 10, 20, 100)
