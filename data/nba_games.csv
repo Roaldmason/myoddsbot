@@ -1827,9 +1827,19 @@ bdl21718402,2026-12-31,2026-12-31T23:00:00.000Z,Sacramento Kings,Brooklyn Nets,1
 bdl21718403,2026-12-31,2027-01-01T01:00:00.000Z,New Orleans Pelicans,Los Angeles Lakers,111.0,116.0,True
 bdl21718404,2026-12-31,2027-01-01T01:00:00.000Z,Oklahoma City Thunder,Miami Heat,114.0,109.0,True
 bdl21718406,2026-12-31,2027-01-01T02:00:00.000Z,Phoenix Suns,New York Knicks,121.0,102.0,True
-bdl21718407,2027-01-01,2027-01-01T22:00:00.000Z,Washington Wizards,San Antonio Spurs,,,False
-bdl21718408,2027-01-01,2027-01-02T00:30:00.000Z,Detroit Pistons,Orlando Magic,,,False
-bdl21718409,2027-01-01,2027-01-02T00:30:00.000Z,Toronto Raptors,LA Clippers,,,False
-bdl21718410,2027-01-01,2027-01-02T01:00:00.000Z,Milwaukee Bucks,Philadelphia 76ers,,,False
-bdl21718411,2027-01-01,2027-01-02T01:30:00.000Z,Houston Rockets,Dallas Mavericks,,,False
-bdl21718412,2027-01-01,2027-01-02T02:30:00.000Z,Utah Jazz,Boston Celtics,,,False
+bdl21718407,2027-01-01,2027-01-01T22:00:00.000Z,Washington Wizards,San Antonio Spurs,101.0,120.0,True
+bdl21718408,2027-01-01,2027-01-02T00:30:00.000Z,Detroit Pistons,Orlando Magic,119.0,104.0,True
+bdl21718409,2027-01-01,2027-01-02T00:30:00.000Z,Toronto Raptors,LA Clippers,130.0,95.0,True
+bdl21718410,2027-01-01,2027-01-02T01:00:00.000Z,Milwaukee Bucks,Philadelphia 76ers,101.0,113.0,True
+bdl21718411,2027-01-01,2027-01-02T01:30:00.000Z,Houston Rockets,Dallas Mavericks,104.0,114.0,True
+bdl21718412,2027-01-01,2027-01-02T02:30:00.000Z,Utah Jazz,Boston Celtics,107.0,121.0,True
+bdl21718413,2027-01-02,2027-01-02T18:00:00.000Z,Charlotte Hornets,Cleveland Cavaliers,,,False
+bdl21718415,2027-01-02,2027-01-02T22:00:00.000Z,Denver Nuggets,New York Knicks,,,False
+bdl21718416,2027-01-02,2027-01-03T00:00:00.000Z,Indiana Pacers,Minnesota Timberwolves,,,False
+bdl21718417,2027-01-02,2027-01-03T00:00:00.000Z,New Orleans Pelicans,Miami Heat,,,False
+bdl21718418,2027-01-02,2027-01-03T00:30:00.000Z,Atlanta Hawks,Dallas Mavericks,,,False
+bdl21718420,2027-01-02,2027-01-03T01:00:00.000Z,Chicago Bulls,Los Angeles Lakers,,,False
+bdl21718421,2027-01-02,2027-01-03T01:00:00.000Z,Oklahoma City Thunder,Utah Jazz,,,False
+bdl21718422,2027-01-02,2027-01-03T01:30:00.000Z,Golden State Warriors,Brooklyn Nets,,,False
+bdl21718423,2027-01-02,2027-01-03T02:00:00.000Z,Phoenix Suns,Sacramento Kings,,,False
+bdl21718424,2027-01-02,2027-01-03T03:00:00.000Z,Portland Trail Blazers,Boston Celtics,,,False
